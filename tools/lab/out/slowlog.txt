@@ -1,0 +1,13 @@
+long_query_time=0.5 实测（2026-12-15 13:16:35）
+会话参数 slow_query_log, file, long_query_time = (1, 'D:\\workbuddy\\_deliver\\mydata\\LH-slow.log', 1.0)
+[592.1 ms] SELECT COUNT(*) FROM fact_major_admission a WHERE a.min_score + 0 BETWEEN 400 AND 700 -> ((2688076,),)
+[449.3 ms] SELECT COUNT(admit_count) FROM fact_major_admission -> ((3731854,),)
+[717.1 ms] SELECT id, school_id FROM fact_major_admission ORDER BY RAND() LIMIT 20 -> ((3284990, 10519), (1191158, 2291))
+Slow_queries 计数: ('Slow_queries', '32')
+
+慢日志末尾 1 条（文件 D:\workbuddy\_deliver\mydata\LH-slow.log）：
+# Time: 2026-12-15T05:16:36.891110Z
+# Query_time: 0.448440  Lock_time: 0.000002 Rows_sent: 1  Rows_examined: 3731854
+SET timestamp=1797311796;
+SELECT COUNT(admit_count) FROM fact_major_admission;
+-----
