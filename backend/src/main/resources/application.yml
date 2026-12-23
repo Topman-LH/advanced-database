@@ -1,0 +1,68 @@
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 200
+      min-spare: 20
+
+spring:
+  application:
+    name: gaokao-db
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://127.0.0.1:3306/gaokao_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+    username: root
+    password: "${SPRING_DATASOURCE_PASSWORD:123456}"
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 3000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    timeout: 1500ms
+    # Redis 没起来时别让请求一直等着，快速失败后回落到 MySQL
+    connect-timeout: 800ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+  web:
+    resources:
+      # 静态文件优先读源目录，改前端不用重新打包
+      static-locations: file:./src/main/resources/static/,classpath:/static/
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: com.gaokao.db.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+gaokao:
+  ai:
+    api-key: "${DEEPSEEK_API_KEY:}"
+    endpoint: https://api.deepseek.com/chat/completions
+    model: deepseek-chat
+    timeout-ms: 30000
+  # NL2SQL Agent 只读通道：独立 MySQL 账号，只给 SELECT
+  ai-readonly:
+    url: "${AI_READONLY_URL:jdbc:mysql://127.0.0.1:3306/gaokao_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&sessionVariables=transaction_read_only=ON}"
+    username: "${AI_READONLY_USER:ai_reader}"
+    password: "${AI_READONLY_PASSWORD:AiReadonly@2026}"
+
+logging:
+  level:
+    com.gaokao.db: debug

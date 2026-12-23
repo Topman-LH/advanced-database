@@ -1,0 +1,99 @@
+============================================================================
+实验四 事务隔离级别与并发问题复现   开始 2026-12-15 12:52:26
+MySQL 默认隔离级别: REPEATABLE-READ
+============================================================================
+
+============================================================================
+A 脏读：READ UNCOMMITTED vs REPEATABLE READ（查的是 account 表新插入的一条）
+============================================================================
+  S1 RR 事务内 INSERT 一条未提交余额 777 的记录
+  S2(REPEATABLE READ) 查询 id=90 余额 -> None（看不到，防脏读）
+  S2(READ UNCOMMITTED) 查询 id=90 余额 -> 777.00（看到未提交数据，就是脏读）
+  S1 回滚后，READ UNCOMMITTED 会话再查 id=90 -> None
+
+============================================================================
+B 不可重复读：READ COMMITTED 同一事务两次读不一样，RR 一致
+============================================================================
+  [REPEATABLE READ] S2 第一次读 id=1 -> 1000.00；S1 改成 1100.00 并提交；S2 第二次读 -> 1000.00  => 两次一致(可重复读)
+  [READ COMMITTED] S2 第一次读 id=1 -> 1100.00；S1 改成 1200.00 并提交；S2 第二次读 -> 1200.00  => 两次不一致(不可重复读)
+
+============================================================================
+C 幻读：RR 快照读看不到新行，当前读(FOR UPDATE)能看到新插入行
+============================================================================
+  S2 RR 第一次查 user_id=25 的行数 -> 0
+  S1 插入 user_id=25 并提交；S2 快照读再查 -> 0（快照读仍看不到，MVCC 挡住幻读）
+  S2 当前读 FOR UPDATE 查 -> 1（当前读看最新版本，新行出现）
+  S2 再快照读 -> 0（同一事务快照读依旧不变）
+
+============================================================================
+D MVCC：快照读 / 当前读 / ReadView 行为
+============================================================================
+  S2 事务开始后第一次快照读余额 -> 1000.00
+  S1 把余额改成 1200 并提交（trx_id 变化）
+  S2 第二次快照读 -> 1000.00（ReadView 第一次 SELECT 时生成，之后未见的新版本不可见）
+  S2 当前读 FOR SHARE -> 1200.00（当前读读最新已提交版本）
+  S2 提交后新开事务再快照读 -> 1200.00（新 ReadView 看到 1200）
+
+============================================================================
+E 间隙锁：RR 下 SELECT ... FOR UPDATE 范围锁住 (10,20) 间隙，插入落入间隙阻塞
+============================================================================
+  S1 RR BEGIN；锁定范围 user_id BETWEEN 10 AND 20 FOR UPDATE，命中行: [(1, 10), (2, 20)]
+  S2 插入 user_id=15 被阻塞 3.0s 后报错: (1205) Lock wait timeout exceeded; try restarting transaction
+  S2 插入 user_id=40（在锁范围外）直接成功，耗时 0.00s
+  S1 回滚释放锁后，S2 再插入 user_id=15 -> 成功
+
+============================================================================
+F 死锁复现：S1 先更新 id=1 再要 id=2，S2 先更新 id=2 再要 id=1
+============================================================================
+  S1 BEGIN; UPDATE dlock SET v=v+1 WHERE id=1（持有 id=1 行锁）
+  S2 BEGIN; UPDATE dlock SET v=v+1 WHERE id=2（持有 id=2 行锁）
+  S1 请求 id=2 -> 阻塞等待；S2 此时请求 id=1 ...
+  S2 更新 id=1 报错: (1213) Deadlock found when trying to get lock; try restarting transaction
+  S1 第二次更新结果: 成功
+  耗时 0.00s（InnoDB 死锁检测立即发现环路，不等锁超时）
+  SHOW ENGINE INNODB STATUS 最新死锁片段:
+    LATEST DETECTED DEADLOCK
+    ------------------------
+    2026-12-15 12:52:30 17796
+    *** (1) TRANSACTION:
+    TRANSACTION 6243, ACTIVE 1 sec starting index read
+    mysql tables in use 1, locked 1
+    LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1
+    MySQL thread id 187, OS thread handle 27588, query id 80322 localhost 127.0.0.1 root updating
+    UPDATE dlock SET v=v+1 WHERE id=2
+    *** (1) HOLDS THE LOCK(S):
+    RECORD LOCKS space id 140 page no 4 n bits 72 index PRIMARY of table `lab_txn`.`dlock` trx id 6243 lock_mode X locks rec but not gap
+    Record lock, heap no 2 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+     0: len 4; hex 80000001; asc     ;;
+     1: len 6; hex 000000001863; asc      c;;
+     2: len 7; hex 01000000bf0ae4; asc        ;;
+     3: len 4; hex 80000001; asc     ;;
+    *** (1) WAITING FOR THIS LOCK TO BE GRANTED:
+    RECORD LOCKS space id 140 page no 4 n bits 72 index PRIMARY of table `lab_txn`.`dlock` trx id 6243 lock_mode X locks rec but not gap waiting
+    Record lock, heap no 3 PHYSICAL RECORD: n_fields 4; compact format; info bits 0
+     0: len 4; hex 80000002; asc     ;;
+     1: len 6; hex 000000001864; asc      d;;
+     2: len 7; hex 02000003ae07b4; asc        ;;
+     3: len 4; hex 80000001; asc     ;;
+    *** (2) TRANSACTION:
+    TRANSACTION 6244, ACTIVE 1 sec starting index read
+    mysql tables in use 1, locked 1
+    LOCK WAIT 3 lock struct(s), heap size 1128, 2 row lock(s), undo log entries 1
+    MySQL thread id 188, OS thread handle 24240, query id 80323 localhost 127.0.0.1 root updating
+    UPDATE dlock SET v=v+1 WHERE id=1
+
+============================================================================
+G 死锁消除：两事务按相同顺序（主键升序）加锁
+============================================================================
+  S1 持有 id=1，S2 也先请求 id=1 -> 有序排队等待
+  S1 继续更新 id=2 并提交；S2 结果: 成功，等待 1.00s
+
+============================================================================
+H 乐观锁：UPDATE ... WHERE id=1 AND version=0 并发只有一个成功
+============================================================================
+  S1、S2 同时读到: balance=1000.00 version=0
+  S1 扣 100 并提交，affected_rows=1
+  S2 想按旧 version 扣 200，affected_rows=0 -> 更新失败，业务层应重读重试或提示冲突
+  最终余额: 900.00（只算了 S1 的 100）
+
+完成 2026-12-15 12:52:31

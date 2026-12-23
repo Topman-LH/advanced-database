@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gaokao.db.mapper.SchoolMapper">
+
+    <sql id="filter">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND s.school_name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+            <if test="nature != null and nature != ''">
+                AND s.nature = #{nature}
+            </if>
+            <if test="level != null and level != ''">
+                AND s.level = #{level}
+            </if>
+            <if test="schoolType != null and schoolType != ''">
+                AND s.school_type = #{schoolType}
+            </if>
+            <if test="schoolProvinceId != null">
+                AND s.province_id = #{schoolProvinceId}
+            </if>
+            <if test="is985 != null and is985 == 1">
+                AND s.is_985 = 1
+            </if>
+            <if test="is211 != null and is211 == 1">
+                AND s.is_211 = 1
+            </if>
+            <if test="isDyl != null and isDyl == 1">
+                AND s.is_double_first = 1
+            </if>
+        </where>
+    </sql>
+
+    <!-- 院校列表：先按条件筛院校，再挂当年该省该科类的招生统计 -->
+    <select id="page" resultType="java.util.LinkedHashMap">
+        SELECT s.id                       AS id,
+               s.school_name              AS name,
+               s.city                     AS city,
+               s.nature                   AS nature,
+               s.level                    AS level,
+               s.school_type              AS schoolType,
+               s.is_985                   AS is985,
+               s.is_211                   AS is211,
+               s.is_double_first          AS isDyl,
+               s.lng                      AS lng,
+               s.lat                      AS lat,
+               IFNULL(pv.province_name, '') AS schoolProvince,
+               IFNULL(t.majorCnt, 0)      AS majorCnt,
+               IFNULL(t.unitCnt, 0)       AS unitCnt,
+               t.minScore                 AS minScore,
+               t.minRank                  AS minRank,
+               IFNULL(t.admitCnt, 0)      AS admitCnt
+        FROM dim_school s
+        LEFT JOIN dim_province pv ON pv.id = s.province_id
+        LEFT JOIN (
+            SELECT school_id,
+                   COUNT(DISTINCT major_id) AS majorCnt,
+                   COUNT(DISTINCT major_group) AS unitCnt,
+                   MIN(min_score)           AS minScore,
+                   MIN(min_rank)            AS minRank,
+                   SUM(IFNULL(admit_count, 0)) AS admitCnt
+            FROM fact_major_admission
+            WHERE province_id = #{provinceId}
+              AND dt_year = #{year}
+              AND subject_id = #{subjectId}
+            GROUP BY school_id
+        ) t ON t.school_id = s.id
+        <include refid="filter"/>
+        <choose>
+            <when test="sort == 'score'">ORDER BY t.minScore IS NULL, t.minScore ASC, s.id</when>
+            <when test="sort == 'scoreDesc'">ORDER BY t.minScore IS NULL, t.minScore DESC, s.id</when>
+            <when test="sort == 'rank'">ORDER BY t.minRank IS NULL, t.minRank ASC, s.id</when>
+            <when test="sort == 'majors'">ORDER BY majorCnt DESC, s.id</when>
+            <when test="sort == 'admit'">ORDER BY admitCnt DESC, s.id</when>
+            <otherwise>ORDER BY s.is_985 DESC, s.is_211 DESC, s.id</otherwise>
+        </choose>
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*) FROM dim_school s
+        <include refid="filter"/>
+    </select>
+
+    <select id="detail" resultType="java.util.LinkedHashMap">
+        SELECT s.id, s.school_name AS name, s.city, s.nature, s.level,
+               s.school_type AS schoolType, s.is_985 AS is985, s.is_211 AS is211,
+               s.is_double_first AS isDyl, s.intro, s.lng, s.lat,
+               IFNULL(pv.province_name, '') AS schoolProvince
+        FROM dim_school s
+        LEFT JOIN dim_province pv ON pv.id = s.province_id
+        WHERE s.id = #{id}
+    </select>
+
+    <!-- 该校在考生所在省近几年的投档线。一年只出一条：优先本科批，其次位次最靠前的那条，
+         避免提前批和本科批同年两条把折线拉出假拐点 -->
+    <select id="trend" resultType="java.util.LinkedHashMap">
+        SELECT t.year, t.minScore, t.minRank, t.admitCount, t.batch
+        FROM (
+            SELECT f.dt_year AS year, f.min_score AS minScore, f.min_rank AS minRank,
+                   f.admit_count AS admitCount, b.batch_name AS batch,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY f.dt_year
+                       ORDER BY CASE WHEN b.batch_name LIKE '%提前%' THEN 1 ELSE 0 END,
+                                f.min_rank
+                   ) AS rn
+            FROM fact_school_admission f
+            LEFT JOIN dim_batch b ON b.id = f.batch_id
+            WHERE f.school_id = #{id}
+              AND f.province_id = #{provinceId}
+              AND f.subject_id = #{subjectId}
+        ) t
+        WHERE t.rn = 1
+        ORDER BY t.year DESC
+        LIMIT 10
+    </select>
+
+    <!-- 该校在考生所在省招生的专业，按最低分从高到低 -->
+    <select id="majors" resultType="java.util.LinkedHashMap">
+        SELECT COALESCE(d.std_name, d.major_name) AS name,
+               MIN(f.min_score) AS minScore,
+               MIN(f.min_rank)  AS minRank,
+               MAX(f.admit_count) AS admitCount,
+               GROUP_CONCAT(DISTINCT b.batch_name ORDER BY b.batch_name SEPARATOR '、') AS batch
+        FROM fact_major_admission f
+        JOIN dim_major d ON d.id = f.major_id
+        LEFT JOIN dim_batch b ON b.id = f.batch_id
+        WHERE f.school_id = #{id}
+          AND f.province_id = #{provinceId}
+          AND f.subject_id = #{subjectId}
+          AND f.dt_year = #{year}
+        GROUP BY COALESCE(d.std_name, d.major_name)
+        ORDER BY minScore DESC
+        LIMIT 60
+    </select>
+
+    <select id="provinceOptions" resultType="java.util.LinkedHashMap">
+        SELECT p.id, p.province_name AS name
+        FROM dim_province p
+        WHERE EXISTS (SELECT 1 FROM dim_school s WHERE s.province_id = p.id)
+        ORDER BY p.id
+    </select>
+
+    <select id="typeOptions" resultType="java.util.LinkedHashMap">
+        SELECT school_type AS name, COUNT(*) AS cnt
+        FROM dim_school
+        WHERE school_type IS NOT NULL AND school_type &lt;&gt; ''
+        GROUP BY school_type
+        ORDER BY cnt DESC
+    </select>
+
+    <!-- 地图打点：只取在考生所在省有招生记录的双一流院校，985 / 211 也在双一流范围内，其余院校不上图 -->
+    <select id="mapPoints" resultType="java.util.LinkedHashMap">
+        SELECT s.id AS id, s.school_name AS name, s.lng AS lng, s.lat AS lat,
+               s.is_985 AS is985, s.is_211 AS is211, s.is_double_first AS isDyl,
+               IFNULL(pv.province_name, '') AS province,
+               IFNULL(t.minScore, 0) AS minScore, t.minRank AS minRank
+        FROM dim_school s
+        LEFT JOIN dim_province pv ON pv.id = s.province_id
+        JOIN (
+            SELECT school_id, MIN(min_score) AS minScore, MIN(min_rank) AS minRank
+            FROM fact_major_admission
+            WHERE province_id = #{provinceId}
+              AND dt_year = #{year}
+              AND subject_id = #{subjectId}
+            GROUP BY school_id
+        ) t ON t.school_id = s.id
+        WHERE s.lng IS NOT NULL AND s.lat IS NOT NULL
+          AND s.is_double_first = 1
+    </select>
+
+    <select id="badges" resultType="java.util.LinkedHashMap">
+        SELECT COUNT(DISTINCT f.school_id)                    AS schools,
+               COUNT(DISTINCT f.major_id)                     AS majors,
+               COUNT(*)                                       AS records,
+               COUNT(DISTINCT IF(s.is_double_first = 1, f.school_id, NULL)) AS dylSchools
+        FROM fact_major_admission f
+        JOIN dim_school s ON s.id = f.school_id
+        WHERE f.province_id = #{provinceId}
+          AND f.dt_year = #{year}
+          AND f.subject_id = #{subjectId}
+    </select>
+</mapper>

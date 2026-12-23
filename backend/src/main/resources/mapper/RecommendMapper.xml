@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gaokao.db.mapper.RecommendMapper">
+
+    <resultMap id="RecommendItemMap" type="com.gaokao.db.dto.RecommendItem">
+        <result property="schoolId" column="school_id"/>
+        <result property="schoolName" column="school_name"/>
+        <result property="city" column="city"/>
+        <result property="is985" column="is_985"/>
+        <result property="is211" column="is_211"/>
+        <result property="majorId" column="major_id"/>
+        <result property="majorName" column="major_name"/>
+        <result property="dtYear" column="dt_year"/>
+        <result property="minScore" column="min_score"/>
+        <result property="minRank" column="min_rank"/>
+        <result property="admitCount" column="admit_count"/>
+        <result property="tier" column="tier"/>
+    </resultMap>
+
+    <!-- 档案偏好过滤：城市、专业各自支持多个关键词（OR），传空列表表示不限制 -->
+    <sql id="prefFilter">
+        <if test="cityPrefs != null and cityPrefs.size() > 0">
+            AND (
+            <foreach collection="cityPrefs" item="cp" separator=" OR ">
+                s.city LIKE CONCAT('%', #{cp}, '%')
+            </foreach>
+            )
+        </if>
+        <if test="majorPrefs != null and majorPrefs.size() > 0">
+            AND (
+            <foreach collection="majorPrefs" item="mp" separator=" OR ">
+                COALESCE(m.std_name, m.major_name) LIKE CONCAT('%', #{mp}, '%')
+            </foreach>
+            )
+        </if>
+    </sql>
+
+    <!--
+      冲稳保分档逻辑：
+        CHONG：院校专业最低位次比考生更靠前（更难考），下界由 Service 放宽到 0.82 倍
+        WEN  ：位次略低于考生，落在 1.20 倍以内
+        BAO  ：位次明显低于考生，上界 1.65 倍
+      取样分三步：先按学校去重（同一所学校不同专业只留最贴近的一条），
+      再把每档按位次均匀切成 perTier 个桶，每桶取第一条。
+      这样三档的卡片位次是铺开的，不会全挤在考生位次边上。
+    -->
+    <select id="recommend" resultMap="RecommendItemMap">
+        SELECT t.* FROM (
+            SELECT u.*, ROW_NUMBER() OVER (
+                       PARTITION BY u.tier, u.bucket ORDER BY u.min_rank, u.school_id
+                   ) AS rn2
+            FROM (
+                SELECT x.*, NTILE(#{perTier}) OVER (
+                           PARTITION BY x.tier ORDER BY x.min_rank, x.school_id
+                       ) AS bucket
+                FROM (
+                    SELECT
+                        f.school_id,
+                        s.school_name,
+                        s.city,
+                        s.is_985,
+                        s.is_211,
+                        f.major_id,
+                        COALESCE(m.std_name, m.major_name) AS major_name,
+                        f.dt_year,
+                        f.min_score,
+                        f.min_rank,
+                        f.admit_count,
+                        CASE
+                            WHEN f.min_rank &lt; #{rankNo} THEN 'CHONG'
+                            WHEN f.min_rank &lt;= #{rankNo} * 1.20 THEN 'WEN'
+                            ELSE 'BAO'
+                        END AS tier,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY CASE
+                                WHEN f.min_rank &lt; #{rankNo} THEN 'CHONG'
+                                WHEN f.min_rank &lt;= #{rankNo} * 1.20 THEN 'WEN'
+                                ELSE 'BAO'
+                            END, f.school_id
+                            ORDER BY ABS(CAST(f.min_rank AS SIGNED) - #{rankNo})
+                        ) AS rn1
+                    FROM fact_major_admission f
+                    JOIN dim_school s ON f.school_id = s.id
+                    JOIN dim_major m ON f.major_id = m.id
+                    WHERE f.province_id = #{provinceId}
+                      AND f.dt_year = #{dtYear}
+                      AND f.subject_id = #{subjectId}
+                      AND f.min_rank BETWEEN #{rankMin} AND #{rankMax}
+                      <include refid="prefFilter"/>
+                ) x
+                WHERE x.rn1 = 1
+            ) u
+        ) t
+        WHERE t.rn2 = 1
+        ORDER BY FIELD(t.tier, 'CHONG', 'WEN', 'BAO'), t.min_rank
+    </select>
+
+    <select id="findRankByScore" resultType="java.lang.Integer">
+        SELECT rank_no
+        FROM dim_score_rank
+        WHERE province_id = #{provinceId}
+          AND dt_year = #{dtYear}
+          AND subject_id = #{subjectId}
+          AND score &gt;= #{score}
+        ORDER BY score ASC
+        LIMIT 1
+    </select>
+
+    <!--
+      分数档兜底：只有在位次缺失的年份省份才走到这里。
+        CHONG：最低分比考生高，最多高出 25 分
+        WEN  ：最低分接近考生，低 8 分以内
+        BAO  ：最低分低于考生 8 分以上
+      取样方式与位次版一致：先按学校去重，再把每档均匀切片。
+    -->
+    <select id="recommendByScore" resultMap="RecommendItemMap">
+        SELECT t.* FROM (
+            SELECT u.*, ROW_NUMBER() OVER (
+                       PARTITION BY u.tier, u.bucket ORDER BY u.min_score DESC, u.school_id
+                   ) AS rn2
+            FROM (
+                SELECT x.*, NTILE(#{perTier}) OVER (
+                           PARTITION BY x.tier ORDER BY x.min_score DESC, x.school_id
+                       ) AS bucket
+                FROM (
+                    SELECT
+                        f.school_id,
+                        s.school_name,
+                        s.city,
+                        s.is_985,
+                        s.is_211,
+                        f.major_id,
+                        COALESCE(m.std_name, m.major_name) AS major_name,
+                        f.dt_year,
+                        f.min_score,
+                        f.min_rank,
+                        f.admit_count,
+                        CASE
+                            WHEN f.min_score &gt; #{score} THEN 'CHONG'
+                            WHEN f.min_score &gt;= #{score} - 8 THEN 'WEN'
+                            ELSE 'BAO'
+                        END AS tier,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY CASE
+                                WHEN f.min_score &gt; #{score} THEN 'CHONG'
+                                WHEN f.min_score &gt;= #{score} - 8 THEN 'WEN'
+                                ELSE 'BAO'
+                            END, f.school_id
+                            ORDER BY ABS(CAST(f.min_score AS SIGNED) - #{score})
+                        ) AS rn1
+                    FROM fact_major_admission f
+                    JOIN dim_school s ON f.school_id = s.id
+                    JOIN dim_major m ON f.major_id = m.id
+                    WHERE f.province_id = #{provinceId}
+                      AND f.dt_year = #{dtYear}
+                      AND f.subject_id = #{subjectId}
+                      AND f.min_score BETWEEN #{scoreMin} AND #{scoreMax}
+                      <include refid="prefFilter"/>
+                ) x
+                WHERE x.rn1 = 1
+            ) u
+        ) t
+        WHERE t.rn2 = 1
+        ORDER BY FIELD(t.tier, 'CHONG', 'WEN', 'BAO'), t.min_score DESC
+    </select>
+
+</mapper>

@@ -15,7 +15,7 @@
 ## 数据规模（实测，非估算）
 
 - 录取明细 `fact_major_admission` 3,731,854 行，招生计划 `fact_enrollment_plan` 4,888,317 行，院校投档 `fact_school_admission` 706,722 行，一分一段 `dim_score_rank` 147,340 行
-- 事实表合计 9,474,233 行；加维度与汇总业务表全库 9,614,949 行（另知识库表 463 行）；库占用 2.13 GB（数据 625 MB、索引 1,553 MB）
+- 三张事实表合计 9,326,893 行，加上一分一段表共 9,474,233 行。计入其余维度、汇总与业务表后全库 9,614,949 行（另知识库表 463 行）；库占用 2.13 GB（数据 625 MB、索引 1,553 MB）
 - 覆盖 30 个省级行政区、2017–2025 共 9 个年度（各省起点不同，见 `docs/02` 第二节）
 - 院校 3,251 所（所在地、类型、层次、性质、经纬度已补全），专业 36,885 个（规范名 14,360 个），批次 358 个
 - 数据库对象：22 张基表、5 个视图、6 个触发器、2 个函数、2 个存储过程、2 个全文索引（ngram）、16 个 CHECK 约束、12 个外键、391 条字典码值
@@ -103,7 +103,7 @@ cd backend && mvn -o clean package -DskipTests && java -jar target/gaokao-db-1.0
 | `student` | `Student@123` | STUDENT |
 | `student2` | `Student@123` | STUDENT |
 
-数据库连接、缓存、AI 配置都在 `backend/src/main/resources/application.yml`；数据库密码可用 `SPRING_DATASOURCE_PASSWORD` 覆盖，大模型密钥只从环境变量 `DEEPSEEK_API_KEY` 读取，源码与 jar 不含密钥。
+数据库连接、缓存、AI 配置都在 `backend/src/main/resources/application.yml`；本地演示环境的数据库密码默认为 `123456`，可用 `SPRING_DATASOURCE_PASSWORD` 覆盖，大模型密钥只从环境变量 `DEEPSEEK_API_KEY` 读取，源码与 jar 不含大模型密钥。演示账号和默认令牌签名值仅供本地实验使用，部署到共享环境前请更换密码，并通过 JVM 参数 `-Dgaokao.auth.secret` 指定独立的签名密钥。
 
 ## 接口
 

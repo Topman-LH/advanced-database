@@ -1,0 +1,57 @@
+==============================================================================
+业务闭环接口巡检  2026-12-16 19:08:53
+==============================================================================
+[OK] 未登录访问 /api/plans -> 401
+    message=请先登录
+[OK] 注册考生 stu_190854
+    {"userId": 100, "username": "stu_190854", "role": "STUDENT"}
+[OK] 重复注册同一账号 -> 409
+[OK] 错误密码登录 -> 401
+[OK] 种子考生登录
+    {"userId": 3, "username": "student", "realName": "李同学", "role": "STUDENT"}
+[OK] 保存考生档案（分数 580 自动换算位次）
+    {"examYear": 2025, "provinceName": "贵州", "subjectName": "物理类", "score": 580.0, "rankNo": 12399}
+    一分一段换算结果 rank_no=12399
+[OK] 档案分数 999 -> 400
+[OK] 按分数生成冲稳保方案（每档 3 条）
+    {"id": 46, "planNo": "PL202612161908562102", "title": "2025贵州物理类志愿方案", "rankNo": 12399, "itemCount": 9, "status": 1, "version": 0}
+    明细 9 条；前 3 条：
+      #1 CHONG 山东第一医科大学 / 口腔医学 参考分=587.0 参考位次=10170 概率=32.0
+      #2 CHONG 上海戏剧学院 / 广播电视编导 参考分=583.0 参考位次=11335 概率=41.4
+      #3 CHONG 东北林业大学 / 电子信息类 参考分=581.0 参考位次=12031 概率=47.0
+[OK] 查询我的方案列表
+    列表条数=3
+[OK] 编辑方案明细（减 1 条，改第 1 条概率），version=0
+    {"id": 46, "version": 1, "itemCount": 8, "status": 1}
+[OK] 用旧 version 再改 -> 409 冲突
+    message=方案已被其他窗口修改，请刷新后重试
+[OK] 明细梯度写成 XX -> 400
+[OK] 提交方案（status 1->2）
+    {"id": 46, "status": 2, "version": 2}
+[OK] 已提交方案再编辑 -> 409
+[OK] 已提交方案不能删除 -> 409
+[OK] 克隆方案生成新草稿
+    {"id": 47, "planNo": "PL202612161908564945", "title": "2025贵州物理类志愿方案（副本）", "status": 1, "itemCount": 8, "version": 0}
+[OK] 删除克隆出来的草稿
+[OK] 他人访问不属于自己的方案 -> 404
+[OK] 考生访问 /api/teacher/plans -> 403
+[OK] 种子教师登录
+    {"username": "teacher", "realName": "王老师", "role": "TEACHER"}
+[OK] 教师查看学生方案列表
+    条数=3；首条={"id": 46, "planNo": "PL202612161908562102", "title": "2025贵州物理类志愿方案", "username": "student", "studentName": "李同学", "examYear": 2025, "provinceName": "贵州", "subjectName": "物理类", "score": 580.0, "rankNo": 12399, "itemCount": 8, "status": 2, "createTime": "2026-12-16T19:08:56", "updateTime": "2026-12-
+[OK] 教师查看指定方案明细(只读)
+    {"id": 46, "planNo": "PL202612161908562102", "studentName": "李同学", "itemCount": 8, "status": 2}
+[OK] 管理员登录
+    {"username": "admin", "role": "ADMIN"}
+[OK] 管理端运营统计
+    {"users": 5, "profiles": 1, "plans": 3, "drafts": 1, "submitted": 2, "items": 30, "auditLogs": 1447, "recommendLogs": 12}
+[OK] 管理端账号列表
+    账号数=5
+[OK] 审计日志（触发器写入）
+    审计条数(最近10)=10，首条={"id": 1475, "tableName": "volunteer_plan", "actionType": "DELETE", "recordId": 47, "oldValue": "plan_no=PL202612161908564945;user_id=3", "newValue": null, "operator": "trigger", "createTime": "2026-12-16T19:08:56"}
+[OK] 推荐日志
+    推荐日志条数(最近5)=5，首条={"id": 12, "userId": null, "username": null, "provinceId": 24, "provinceName": "贵州", "subjectId": 1, "subjectName": "物理类", "score": null, "rankNo": 20000, "resultCount": 36, "costMs": 17, "createTime": "2026-12-15T13:49:53"}
+[OK] 带 token 调推荐接口
+    返回条数=9 costMs=129
+
+总体: 全部通过
