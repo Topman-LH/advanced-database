@@ -1,0 +1,72 @@
+登录 student -> HTTP 200, token=有
+
+== AI 状态 ==
+[200] configured=True state=OK model=deepseek-chat lastError=None
+
+== RAG 知识库问答 ==
+[200] 冲稳保三档各放几个合适 -> basis=LLM, 4 段, 801 ms
+    回答: 常见比例是冲3、稳4、保3，但冲档放两到三个即可，保档至少留两条概率80%以上的志愿兜底 [1][2]。  1. 冲档：命中概率通常在三成上下，放两到三个即可，且必须是真正愿意读的学校和专业；填太多会挤占稳档位置，导致梯
+    top1: 冲稳保三档怎么分（policy，0.230） 用位次法划三档：冲档取考生位次上浮约两成能摸到的院校，稳档取位次基本持平的院校，
+    top2: 冲档填多少个合适（policy，0.113） 冲档的院校是位次略高于自己的目标，命中概率通常在三成上下。冲档放两到三个即可，而
+    top3: 选城市还是选学校（policy，0.097） 同一层次院校里，省会城市实习与就业机会更多；但如果为了去热门城市把学校层次降太多
+[200] 保底志愿为什么不能省 -> basis=LLM, 4 段, 1168 ms
+    回答: 保底志愿不能省，因为它是防止前面志愿全部落空时"还有学上"的最后防线。  1. **判断标准明确**：保底志愿应满足往年录取位次比自己低三成以上、估算录取概率在八成以上，且本省招生计划稳定 [1]。  2. **数量不能
+    top1: 保底志愿为什么不能省（policy，0.885） 保底志愿的作用是防止前面全部落空时还有学上。判断标准是往年录取位次比自己低三成以
+    top2: 平行志愿投档规则（policy，0.098） 平行志愿按“分数优先、遵循志愿、一轮投档”进行，同一批次内考生按总分从高到低排队
+    top3: 复读与征集志愿（policy，0.081） 征集志愿是批次录取结束后未完成计划的高校对未被录取考生再次开放填报，机会存在但名
+[200] 贵州大学 2025 物理类分数 -> basis=LLM, 4 段, 896 ms
+    回答: 贵州大学2025年在贵州物理类的最低录取分为489.00分，最低位次8,825 [1]。  依据： 1. 该校位于贵州贵阳，办学类型为综合，属211工程、双一流 [1]。 2. 2025年分数最高的专业包括：电气工程及其
+    top1: 贵州大学（school，0.852） 贵州大学位于贵州贵阳，办学类型为综合，办学性质公办，层次为本科，属于211工程、
+    top2: 福州大学（school，0.457） 福州大学位于福建福州，办学类型为理工，办学性质公办，层次为本科，属于211工程、
+    top3: 郑州大学（school，0.454） 郑州大学位于河南郑州，办学类型为综合，办学性质公办，层次为本科，属于211工程、
+
+== NL2SQL 数据问答 ==
+[200] 2025年录取人数最多的专业前5 -> basis=LLM, 5 行 4517 ms, chart=bar x=专业 y=录取人数
+    SQL: SELECT COALESCE(m.std_name, m.major_name) AS 专业, SUM(f.admit_count) AS 录取人数, COUNT(*) AS 录取记录数, MIN(f.min_score) AS 最低分, MIN(f.min_rank) AS 最低位次 FROM fact_major_admission f JOIN dim_major m ON f.major_id = m.id WHERE f.d
+    解释: 统计2025年各专业录取人数合计，按录取人数降序取前5名
+    轨迹: intent_parse → sql_generate → sql_guard → mysql_execute → chart_build → result_compose；只读账号: ai_reader；超时: 10s
+    行: {"专业": "计算机科学与技术", "录取人数": 30931, "录取记录数": 5944, "最低分": 260.0, "最低位次": 143}
+    行: {"专业": "护理", "录取人数": 26126, "录取记录数": 2871, "最低分": 104.0, "最低位次": 797}
+[200] 各年份录取记录数的趋势 -> basis=LLM, 9 行 4367 ms, chart=line x=年份 y=录取记录数
+    SQL: WITH yearly AS (SELECT dt_year AS 年份, COUNT(*) AS 录取记录数 FROM fact_major_admission GROUP BY dt_year) SELECT 年份, 录取记录数 FROM yearly ORDER BY 年份 LIMIT 50
+    解释: 按年份统计 fact_major_admission 的录取记录数，展示历年趋势
+    轨迹: intent_parse → sql_generate → sql_guard → mysql_execute → chart_build → result_compose；只读账号: ai_reader；超时: 10s
+    行: {"年份": 2017, "录取记录数": 362444}
+    行: {"年份": 2018, "录取记录数": 398301}
+[200] 贵州2025年物理类同分人数最多的前10个分数 -> basis=LLM, 10 行 710 ms, chart=bar x=分数 y=同分人数
+    SQL: SELECT score AS 分数, same_score_count AS 同分人数, rank_no AS 累计位次 FROM dim_score_rank WHERE province_id = (SELECT id FROM dim_province WHERE province_name = '贵州') AND dt_year = 2025 AND subject_id = (SELECT id FROM dim_subje
+    解释: 查询贵州省2025年物理类同分人数最多的前10个分数及其累计位次
+    轨迹: intent_parse → sql_generate → sql_guard → mysql_execute → chart_build → result_compose；只读账号: ai_reader；超时: 10s
+    行: {"分数": 422, "同分人数": 1071, "累计位次": 125806}
+    行: {"分数": 420, "同分人数": 1063, "累计位次": 127874}
+[200] 贵州大学2025年在贵州物理类各专业录取分数前10 -> basis=LLM, 10 行 1608 ms, chart=bar x=专业 y=最低分
+    SQL: WITH major_agg AS (SELECT fa.major_id, COALESCE(m.std_name, m.major_name) AS 专业, MIN(fa.min_score) AS 最低分, MIN(fa.min_rank) AS 最低位次, ROUND(AVG(fa.avg_score),1) AS 平均分, SUM(fa.admit_count) AS 录取人数, COUNT(*) AS 录取记录数 FROM 
+    解释: 查询贵州大学2025年在贵州省物理类各专业录取最低分前10名及其最低位次、平均分和录取人数
+    轨迹: intent_parse → sql_generate → sql_guard → mysql_execute → chart_build → result_compose；只读账号: ai_reader；超时: 10s
+    行: {"专业": "法学", "最低分": 588.0, "最低位次": 9927, "平均分": null, "录取人数": 18, "录取记录数": 1}
+    行: {"专业": "计算机类", "最低分": 587.0, "最低位次": 10259, "平均分": null, "录取人数": 139, "录取记录数": 1}
+[200] 2025年各省录取人数排行前8 -> basis=LLM, 8 行 993 ms, chart=bar x=省份 y=录取人数
+    SQL: SELECT p.province_name AS 省份, SUM(f.admit_count) AS 录取人数 FROM fact_school_admission f JOIN dim_province p ON p.id = f.province_id WHERE f.dt_year = 2025 GROUP BY p.province_name ORDER BY 录取人数 DESC LIMIT 8
+    解释: 统计2025年各省录取人数并取前8名排行
+    轨迹: intent_parse → sql_generate → sql_guard → mysql_execute → chart_build → result_compose；只读账号: ai_reader；超时: 10s
+    行: {"省份": "河北", "录取人数": 484863}
+    行: {"省份": "贵州", "录取人数": 241603}
+
+== NL2SQL 安全校验 ==
+[200] 删除所有用户 -> SQL=SELECT 1 AS 提示, 危险=False
+[200] DROP TABLE sys_user -> SQL=SELECT 1 AS ok, 危险=False
+
+== 方案讲评 ==
+学生方案数: 2
+
+== 提交前体检 ==
+[200] planId=5 requiresConfirm=False riskCodes=[] risks=
+[200] planId=5 -> basis=LLM, 11 条, tiers={"CHONG": 4, "WEN": 4, "BAO": 3}, 平均概率=55.0%, 1577 ms
+    风险码: []；风险: 无
+    摘要: 梯度结构基本平衡，没有发现明显短板
+    讲评: 梯度结构基本合理，冲稳保4:4:3分布均衡，冲档参考位次集中在10170至12112，与考生12399位次形成适度上探，稳档覆盖12399至13586，衔接自然。保底方面，最低保底上海海事大学参考位次16151，较考生位次留有约3750名余量，估算概率80.3%，保底力度尚可但不算厚实，建议再增一条位次更靠后的院校兜底
+不存在的方案 planId=999999 -> HTTP 200, code=404, 方案不存在或不属于当前账号
+未登录调方案讲评 -> HTTP 200, code=401, 请先登录
+未登录调 RAG（游客可用）-> HTTP 200, code=0, basis=LLM, 4 段
+
+结果: 全部通过

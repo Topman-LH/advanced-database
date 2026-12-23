@@ -1,0 +1,744 @@
+{
+ "generatedAt": "2026-12-15 12:47:18",
+ "a": [
+  {
+   "no": 1,
+   "name": "左模糊 LIKE '%xx'",
+   "bad": "SELECT id, school_name FROM dim_school WHERE school_name LIKE '%大学'",
+   "good": "SELECT id, school_name FROM dim_school WHERE MATCH(school_name) AGAINST('大学' IN NATURAL LANGUAGE MODE)",
+   "why": "前导通配符位置不确定，B+ 树按前缀有序无法定位起点，只能把 uk_school_name 全索引扫一遍（type=index）。改写走 ngram 全文索引 idx_school_ft（type=fulltext）。",
+   "badExplain": [
+    {
+     "table": "dim_school",
+     "partitions": null,
+     "type": "index",
+     "key": "uk_school_name",
+     "key_len": "514",
+     "ref": null,
+     "rows": "3108",
+     "filtered": "11.11",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "dim_school",
+     "partitions": null,
+     "type": "fulltext",
+     "key": "idx_school_ft",
+     "key_len": "0",
+     "ref": "const",
+     "rows": "1",
+     "filtered": "100.0",
+     "extra": "Using where; Ft_hints: sorted"
+    }
+   ],
+   "badMs": 3.1,
+   "badMin": 3.1,
+   "badMax": 3.1,
+   "goodMs": 7.7,
+   "goodMin": 7.6,
+   "goodMax": 7.8
+  },
+  {
+   "no": 2,
+   "name": "索引列被函数包裹",
+   "bad": "SELECT COUNT(*) FROM dim_major WHERE LOWER(std_name) = '计算机科学与技术'",
+   "good": "SELECT COUNT(*) FROM dim_major WHERE std_name = '计算机科学与技术'",
+   "why": "函数作用在列上，优化器只能按 idx_major_std 逐行取值再算 LOWER，走 index 扫描加 Filter。改成对常量做处理、列保持原样，回到 ref 等值查找。",
+   "badExplain": [
+    {
+     "table": "dim_major",
+     "partitions": null,
+     "type": "index",
+     "key": "idx_major_std",
+     "key_len": "259",
+     "ref": null,
+     "rows": "35652",
+     "filtered": "100.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "dim_major",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_major_std",
+     "key_len": "259",
+     "ref": "const",
+     "rows": "241",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 5.8,
+   "badMin": 5.8,
+   "badMax": 5.9,
+   "goodMs": 0.3,
+   "goodMin": 0.2,
+   "goodMax": 0.3
+  },
+  {
+   "no": 3,
+   "name": "索引列参与表达式计算",
+   "bad": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 AND min_rank + 0 < 20000",
+   "good": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 AND min_rank < 20000",
+   "why": "min_rank 加了 +0 后无法作为 idx_reco 第 4 列的边界，前三列等值只能走到 ref（key_len=10），4.3 万行全部作为回表后过滤；去掉运算后 key_len=15 走 range，扫描行数降到 3,447。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_reco",
+     "key_len": "10",
+     "ref": "const,const,const",
+     "rows": "43360",
+     "filtered": "100.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "range",
+     "key": "idx_reco",
+     "key_len": "15",
+     "ref": null,
+     "rows": "3447",
+     "filtered": "100.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "badMs": 4.1,
+   "badMin": 4.1,
+   "badMax": 4.2,
+   "goodMs": 0.9,
+   "goodMin": 0.8,
+   "goodMax": 0.9
+  },
+  {
+   "no": 4,
+   "name": "隐式类型转换",
+   "bad": "SELECT COUNT(*) FROM dim_batch WHERE batch_code = 3",
+   "good": "SELECT COUNT(*) FROM dim_batch WHERE batch_code = 'B003'",
+   "why": "batch_code 是 varchar，给数字字面量时 MySQL 把列转成 double 再比较，uk_batch_code 无法做 const 定位，退化成全索引扫描；而且 'B001' 之类转成 0，结果集本身就不对。加引号后 type=const。",
+   "badExplain": [
+    {
+     "table": "dim_batch",
+     "partitions": null,
+     "type": "index",
+     "key": "uk_batch_code",
+     "key_len": "130",
+     "ref": null,
+     "rows": "357",
+     "filtered": "10.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "dim_batch",
+     "partitions": null,
+     "type": "const",
+     "key": "uk_batch_code",
+     "key_len": "130",
+     "ref": "const",
+     "rows": "1",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 0.3,
+   "badMin": 0.3,
+   "badMax": 0.3,
+   "goodMs": 0.1,
+   "goodMin": 0.1,
+   "goodMax": 0.1
+  },
+  {
+   "no": 5,
+   "name": "联合索引最左前缀断裂",
+   "bad": "SELECT COUNT(*) FROM fact_major_admission WHERE dt_year = 2025 AND subject_id = 1",
+   "good": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1",
+   "why": "idx_reco 顺序是 (province_id, dt_year, subject_id, min_rank)，跳过 province_id 后只能用 index skip scan 沿 dt_year 跳跃，代价 18.7 万行；补上 province_id 后前三列等值，探针直接落到省内该年该科类。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "range",
+     "key": "idx_trend",
+     "key_len": "8",
+     "ref": null,
+     "rows": "186978",
+     "filtered": "10.0",
+     "extra": "Using where; Using index for skip scan"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_trend",
+     "key_len": "10",
+     "ref": "const,const,const",
+     "rows": "42938",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 70.4,
+   "badMin": 69.9,
+   "badMax": 71.3,
+   "goodMs": 3.2,
+   "goodMin": 3.1,
+   "goodMax": 3.4
+  },
+  {
+   "no": 6,
+   "name": "OR 一侧列没有索引",
+   "bad": "SELECT COUNT(*) FROM dim_school WHERE province_id = 9 OR city = '贵阳'",
+   "good": "SELECT COUNT(*) FROM dim_school WHERE province_id = 9 OR city = '贵阳'",
+   "why": "city 原先没有索引，OR 要求两侧都能独立定位，只能全表扫描。给 dim_school 补 idx_city 后优化器改走 index_merge，分别用 idx_school_province 与 idx_city 取并集。这条的改写不在 SQL，在索引。",
+   "badExplain": [
+    {
+     "table": "dim_school",
+     "partitions": null,
+     "type": "ALL",
+     "key": null,
+     "key_len": null,
+     "ref": null,
+     "rows": "3108",
+     "filtered": "12.73",
+     "extra": "Using where"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "dim_school",
+     "partitions": null,
+     "type": "index_merge",
+     "key": "idx_school_province,idx_city",
+     "key_len": "5,131",
+     "ref": null,
+     "rows": "132",
+     "filtered": "100.0",
+     "extra": "Using union(idx_school_province,idx_city); Using where"
+    }
+   ],
+   "badMs": 1.1,
+   "badMin": 0.9,
+   "badMax": 1.2,
+   "goodMs": 0.4,
+   "goodMin": 0.3,
+   "goodMax": 0.4
+  },
+  {
+   "no": 7,
+   "name": "!= / <> 否定条件",
+   "bad": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id <> 24",
+   "good": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id <> 24 AND dt_year = 2025 AND subject_id = 1",
+   "why": "<> 依然能出 range，但范围横跨 30 个省、9 个分区，估算扫描 296.6 万行（全表 373 万），跟全扫没有区别；叠加上年份和科类后借助分区裁剪只落 p2025，估算 25.6 万行。否定条件不是语法错，是范围太大，要么换等值条件，要么补齐别的过滤列。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "range",
+     "key": "idx_cover",
+     "key_len": "4",
+     "ref": null,
+     "rows": "2966184",
+     "filtered": "100.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "range",
+     "key": "idx_cover",
+     "key_len": "4",
+     "ref": null,
+     "rows": "256212",
+     "filtered": "1.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "badMs": 426.3,
+   "badMin": 422.1,
+   "badMax": 429.1,
+   "goodMs": 50.6,
+   "goodMin": 49.9,
+   "goodMax": 52.1
+  },
+  {
+   "no": 8,
+   "name": "IS NULL 过滤",
+   "bad": "SELECT COUNT(*) FROM fact_major_admission WHERE min_rank IS NULL",
+   "good": "SELECT COUNT(*) FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 AND min_rank IS NULL",
+   "why": "min_rank 是 idx_reco 第 4 列，单独 IS NULL 只能走 index skip scan（估算 36.9 万行）；带上前三列等值后变 ref 定位。另外 min_rank 有 54.9% 为 NULL，这个查询本身过滤性很差，统计空值分布更适合走汇总表。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "range",
+     "key": "idx_reco",
+     "key_len": "15",
+     "ref": null,
+     "rows": "369841",
+     "filtered": "100.0",
+     "extra": "Using where; Using index for skip scan"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_reco",
+     "key_len": "15",
+     "ref": "const,const,const,const",
+     "rows": "1",
+     "filtered": "100.0",
+     "extra": "Using where; Using index"
+    }
+   ],
+   "badMs": 628.2,
+   "badMin": 624.5,
+   "badMax": 684.4,
+   "goodMs": 0.3,
+   "goodMin": 0.3,
+   "goodMax": 0.4
+  }
+ ],
+ "b": [
+  {
+   "no": 1,
+   "name": "深分页 LIMIT 40000, 20",
+   "bad": "SELECT * FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 ORDER BY min_rank LIMIT 40000, 20",
+   "good": "SELECT f.* FROM fact_major_admission f JOIN (SELECT id FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 ORDER BY min_rank LIMIT 40000, 20) t ON f.id = t.id ORDER BY f.min_rank",
+   "why": "SELECT * 让前 4 万行都要回表取整行再丢掉；延迟关联先只在覆盖索引里拿到第 40001–40020 条的 id，再回表 20 次。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_trend",
+     "key_len": "10",
+     "ref": "const,const,const",
+     "rows": "42938",
+     "filtered": "100.0",
+     "extra": "Using filesort"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "<derived2>",
+     "partitions": null,
+     "type": "ALL",
+     "key": null,
+     "key_len": null,
+     "ref": null,
+     "rows": "40020",
+     "filtered": "100.0",
+     "extra": "Using temporary; Using filesort"
+    },
+    {
+     "table": "f",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "ref",
+     "key": "PRIMARY",
+     "key_len": "8",
+     "ref": "t.id",
+     "rows": "1",
+     "filtered": "100.0",
+     "extra": null
+    },
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_reco",
+     "key_len": "10",
+     "ref": "const,const,const",
+     "rows": "43360",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 44.2,
+   "badMin": 43.1,
+   "badMax": 47.4,
+   "goodMs": 8.0,
+   "goodMin": 7.9,
+   "goodMax": 8.9
+  },
+  {
+   "no": 2,
+   "name": "COUNT(*) / COUNT(1) / COUNT(列)",
+   "bad": "SELECT COUNT(admit_count) FROM fact_major_admission",
+   "good": "SELECT COUNT(*) FROM fact_major_admission",
+   "why": "COUNT(列) 要判断值是否为 NULL，优化器只能选能用覆盖的索引逐行读 admit_count（且该列有 NULL）；COUNT(*) 只需最窄的二级索引计数，不取值。COUNT(1) 与 COUNT(*) 同价。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "ALL",
+     "key": null,
+     "key_len": null,
+     "ref": null,
+     "rows": "3698410",
+     "filtered": "100.0",
+     "extra": null
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "index",
+     "key": "idx_school",
+     "key_len": "4",
+     "ref": null,
+     "rows": "3698410",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 472.9,
+   "badMin": 451.7,
+   "badMax": 501.6,
+   "goodMs": 354.5,
+   "goodMin": 345.0,
+   "goodMax": 396.5
+  },
+  {
+   "no": 3,
+   "name": "小表驱动大表与 JOIN 顺序",
+   "bad": "SELECT s.school_name, COUNT(*) cnt FROM fact_major_admission f JOIN dim_school s ON s.id = f.school_id WHERE f.province_id = 24 AND f.dt_year = 2025 AND f.subject_id = 1 AND s.province_id = 9 GROUP BY s.school_name ORDER BY cnt DESC LIMIT 10",
+   "good": "SELECT s.school_name, COUNT(*) cnt FROM dim_school s STRAIGHT_JOIN fact_major_admission f ON f.school_id = s.id AND f.province_id = 24 AND f.dt_year = 2025 AND f.subject_id = 1 WHERE s.province_id = 9 GROUP BY s.school_name ORDER BY cnt DESC LIMIT 10",
+   "why": "先按 s.province_id=9 把院校缩到几十所，再拿每所院校 id 去探 idx_school(school_id) 或 idx_school_year；反过来让事实表先扫 4.3 万行再回表查院校，行数多了两个数量级。",
+   "badExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_school_province",
+     "key_len": "5",
+     "ref": "const",
+     "rows": "76",
+     "filtered": "100.0",
+     "extra": "Using temporary; Using filesort"
+    },
+    {
+     "table": "f",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_cover",
+     "key_len": "14",
+     "ref": "const,const,const,gaokao_db.s.id",
+     "rows": "7",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_school_province",
+     "key_len": "5",
+     "ref": "const",
+     "rows": "76",
+     "filtered": "100.0",
+     "extra": "Using temporary; Using filesort"
+    },
+    {
+     "table": "f",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_cover",
+     "key_len": "14",
+     "ref": "const,const,const,gaokao_db.s.id",
+     "rows": "7",
+     "filtered": "100.0",
+     "extra": "Using index"
+    }
+   ],
+   "badMs": 0.9,
+   "badMin": 0.9,
+   "badMax": 1.2,
+   "goodMs": 0.9,
+   "goodMin": 0.8,
+   "goodMax": 1.6
+  },
+  {
+   "no": 4,
+   "name": "IN 子查询改 EXISTS / 半连接",
+   "bad": "SELECT COUNT(*) FROM dim_school s WHERE s.id IN (SELECT f.school_id FROM fact_major_admission f WHERE f.province_id = 24 AND f.dt_year = 2025 AND f.subject_id = 1 AND f.major_id IN (SELECT id FROM dim_major WHERE std_name = '计算机科学与技术'))",
+   "good": "SELECT COUNT(*) FROM dim_school s WHERE EXISTS (SELECT 1 FROM fact_major_admission f WHERE f.school_id = s.id AND f.province_id = 24 AND f.dt_year = 2025 AND f.subject_id = 1 AND f.major_id IN (SELECT id FROM dim_major WHERE std_name = '计算机科学与技术'))",
+   "why": "MySQL 8 会把 IN 子查询物化成临时表再做半连接，EXISTS 可走 FirstMatch 或按 school_id 直接探索引；看 EXPLAIN 的 Extra 与 rows 变化，数据量大时差在是否要把整张中间表落盘。",
+   "badExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "index",
+     "key": "idx_tag",
+     "key_len": "3",
+     "ref": null,
+     "rows": "3108",
+     "filtered": "100.0",
+     "extra": "Using index"
+    },
+    {
+     "table": "f",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_cover",
+     "key_len": "14",
+     "ref": "const,const,const,gaokao_db.s.id",
+     "rows": "7",
+     "filtered": "100.0",
+     "extra": "Using index"
+    },
+    {
+     "table": "dim_major",
+     "partitions": null,
+     "type": "eq_ref",
+     "key": "PRIMARY",
+     "key_len": "4",
+     "ref": "gaokao_db.f.major_id",
+     "rows": "1",
+     "filtered": "5.0",
+     "extra": "Using where; FirstMatch(s)"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "index",
+     "key": "idx_tag",
+     "key_len": "3",
+     "ref": null,
+     "rows": "3108",
+     "filtered": "100.0",
+     "extra": "Using index"
+    },
+    {
+     "table": "f",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_cover",
+     "key_len": "14",
+     "ref": "const,const,const,gaokao_db.s.id",
+     "rows": "7",
+     "filtered": "100.0",
+     "extra": "Using index"
+    },
+    {
+     "table": "dim_major",
+     "partitions": null,
+     "type": "eq_ref",
+     "key": "PRIMARY",
+     "key_len": "4",
+     "ref": "gaokao_db.f.major_id",
+     "rows": "1",
+     "filtered": "5.0",
+     "extra": "Using where; FirstMatch(s)"
+    }
+   ],
+   "badMs": 31.3,
+   "badMin": 31.1,
+   "badMax": 32.3,
+   "goodMs": 31.5,
+   "goodMin": 31.3,
+   "goodMax": 31.6
+  },
+  {
+   "no": 5,
+   "name": "相关子查询改派生表 JOIN",
+   "bad": "SELECT s.id, s.school_name, (SELECT MIN(f.min_rank) FROM fact_major_admission f WHERE f.school_id = s.id AND f.province_id = 24 AND f.subject_id = 1) rk FROM dim_school s WHERE s.province_id = 9 ORDER BY rk LIMIT 20",
+   "good": "SELECT s.id, s.school_name, t.rk FROM dim_school s LEFT JOIN (SELECT school_id, MIN(min_rank) rk FROM fact_major_admission WHERE province_id = 24 AND subject_id = 1 GROUP BY school_id) t ON t.school_id = s.id WHERE s.province_id = 9 ORDER BY t.rk LIMIT 20",
+   "why": "SELECT 列表里的相关子查询对每所院校执行一次；派生表先把全省 9 年数据按 school_id 聚合一次再等值 JOIN，循环次数从院校数降到 1。",
+   "badExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_school_province",
+     "key_len": "5",
+     "ref": "const",
+     "rows": "76",
+     "filtered": "100.0",
+     "extra": "Using temporary; Using filesort"
+    },
+    {
+     "table": "f",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "ref",
+     "key": "idx_school_year",
+     "key_len": "4",
+     "ref": "gaokao_db.s.id",
+     "rows": "191",
+     "filtered": "0.63",
+     "extra": "Using where"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "s",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_school_province",
+     "key_len": "5",
+     "ref": "const",
+     "rows": "76",
+     "filtered": "100.0",
+     "extra": "Using temporary; Using filesort"
+    },
+    {
+     "table": "<derived2>",
+     "partitions": null,
+     "type": "ref",
+     "key": "<auto_key0>",
+     "key_len": "4",
+     "ref": "gaokao_db.s.id",
+     "rows": "10",
+     "filtered": "100.0",
+     "extra": null
+    },
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "ref",
+     "key": "idx_cover",
+     "key_len": "4",
+     "ref": "const",
+     "rows": "248690",
+     "filtered": "10.0",
+     "extra": "Using where; Using index; Using temporary"
+    }
+   ],
+   "badMs": 159.0,
+   "badMin": 153.4,
+   "badMax": 159.6,
+   "goodMs": 34.4,
+   "goodMin": 33.9,
+   "goodMax": 36.5
+  },
+  {
+   "no": 6,
+   "name": "消除 Using filesort",
+   "bad": "SELECT school_id, major_id, min_score FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 ORDER BY min_score DESC LIMIT 20",
+   "good": "SELECT school_id, major_id, min_score FROM fact_major_admission WHERE province_id = 24 AND dt_year = 2025 AND subject_id = 1 ORDER BY min_rank LIMIT 20",
+   "why": "idx_reco 前三列等值后第 4 列是 min_rank，天然有序；按 min_score 排不在索引顺序里，43,360 行要进 sort buffer 做 filesort。按位次排（业务上等价：位次越小分越高）则 Extra 里 filesort 消失。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "ref",
+     "key": "idx_stats_cover",
+     "key_len": "10",
+     "ref": "const,const,const",
+     "rows": "46024",
+     "filtered": "100.0",
+     "extra": "Backward index scan; Using index"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2025",
+     "type": "range",
+     "key": "idx_reco",
+     "key_len": "10",
+     "ref": null,
+     "rows": "43360",
+     "filtered": "100.0",
+     "extra": "Using index condition"
+    }
+   ],
+   "badMs": 0.3,
+   "badMin": 0.3,
+   "badMax": 0.5,
+   "goodMs": 0.4,
+   "goodMin": 0.3,
+   "goodMax": 0.5
+  },
+  {
+   "no": 7,
+   "name": "消除 Using temporary（预聚合表）",
+   "bad": "SELECT school_id, major_id, SUM(admit_count) cnt, MIN(min_rank) rk FROM fact_major_admission WHERE province_id = 24 GROUP BY school_id, major_id",
+   "good": "SELECT school_id, major_id, admit_count cnt, min_rank rk FROM stat_school_major WHERE province_id = 24 AND dt_year = 2025",
+   "why": "按 (school_id, major_id) 分组不在任何一个索引的有序前缀里，需要建临时表边聚合边输出；汇总表 stat_school_major 已经把四年数据按 (校, 专业, 省, 年) 预聚合，查询直接是索引扫描。统计口径不完全等价，演示的是\"把聚合前移到写入时\"的思路。",
+   "badExplain": [
+    {
+     "table": "fact_major_admission",
+     "partitions": "p2017,p2018,p2019,p2020,p2021,p2022,p2023,p2024,p2025,pmax",
+     "type": "ref",
+     "key": "idx_reco",
+     "key_len": "4",
+     "ref": "const",
+     "rows": "233534",
+     "filtered": "100.0",
+     "extra": "Using temporary"
+    }
+   ],
+   "goodExplain": [
+    {
+     "table": "stat_school_major",
+     "partitions": null,
+     "type": "ref",
+     "key": "idx_stat_hot",
+     "key_len": "6",
+     "ref": "const,const",
+     "rows": "49868",
+     "filtered": "100.0",
+     "extra": null
+    }
+   ],
+   "badMs": 406.0,
+   "badMin": 401.8,
+   "badMax": 411.6,
+   "goodMs": 142.5,
+   "goodMin": 142.4,
+   "goodMax": 147.1
+  },
+  {
+   "no": 8,
+   "name": "慢查询日志定位",
+   "kind": "slowlog",
+   "bad": null,
+   "good": null,
+   "why": "把 long_query_time 调到 1 秒，跑完上面这些 SQL 后看 slow log 的 Query_time / Rows_examined；再用 mysqldumpslow 按耗时排序，挑最慢的继续优化。"
+  }
+ ],
+ "slowlog": {
+  "slow_query_log": "OFF",
+  "file": "D:\\workbuddy\\_deliver\\mydata\\LH-slow.log",
+  "long_query_time": "10.000000",
+  "slow_queries": "31"
+ },
+ "countVariants": {
+  "COUNT(*)": {
+   "ms": 347.7,
+   "min": 346.1,
+   "max": 402.0
+  },
+  "COUNT(1)": {
+   "ms": 352.8,
+   "min": 348.6,
+   "max": 402.7
+  },
+  "COUNT(admit_count)": {
+   "ms": 453.5,
+   "min": 449.0,
+   "max": 498.7
+  }
+ }
+}
