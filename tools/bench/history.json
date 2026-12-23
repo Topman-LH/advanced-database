@@ -1,0 +1,174 @@
+[
+  {
+    "label": "buffer_pool 128M",
+    "buffer_pool_mb": 128,
+    "rows": [
+      {
+        "name": "count_star",
+        "desc": "409 万行 COUNT(*)，走二级索引",
+        "median": 5736.3,
+        "samples": [
+          5862.3,
+          5509.8,
+          5736.3
+        ]
+      },
+      {
+        "name": "reco_range",
+        "desc": "推荐主查询，idx_reco 范围扫描",
+        "median": 0.6,
+        "samples": [
+          13.7,
+          0.6,
+          0.5
+        ]
+      },
+      {
+        "name": "deep_page",
+        "desc": "深度分页，LIMIT 1000000,20",
+        "median": 247.3,
+        "samples": [
+          302.8,
+          165.9,
+          247.3
+        ]
+      },
+      {
+        "name": "group_batch",
+        "desc": "按批次分组统计",
+        "median": 0.5,
+        "samples": [
+          3.9,
+          0.5,
+          0.2
+        ]
+      },
+      {
+        "name": "like_name",
+        "desc": "校名中间模糊，无法走索引前缀",
+        "median": 0.3,
+        "samples": [
+          0.8,
+          0.3,
+          0.2
+        ]
+      },
+      {
+        "name": "detail_join",
+        "desc": "院校详情：事实表回维表取专业名",
+        "median": 0.5,
+        "samples": [
+          0.5,
+          0.4,
+          0.5
+        ]
+      },
+      {
+        "name": "trend_school",
+        "desc": "单校历年趋势，idx_school_year",
+        "median": 6.5,
+        "samples": [
+          161.2,
+          5.5,
+          6.5
+        ]
+      },
+      {
+        "name": "order_by_score",
+        "desc": "按分数排序取前 20",
+        "median": 0.4,
+        "samples": [
+          1.2,
+          0.4,
+          0.4
+        ]
+      }
+    ]
+  },
+  {
+    "label": "buffer_pool 2G",
+    "buffer_pool_mb": 2048,
+    "rows": [
+      {
+        "name": "count_star",
+        "desc": "409 万行 COUNT(*)，走二级索引",
+        "median": 2591.4,
+        "samples": [
+          2591.4,
+          2585.2,
+          2670.3
+        ]
+      },
+      {
+        "name": "reco_range",
+        "desc": "推荐主查询，idx_reco 范围扫描",
+        "median": 1.0,
+        "samples": [
+          2.1,
+          0.7,
+          1.0
+        ]
+      },
+      {
+        "name": "deep_page",
+        "desc": "深度分页，LIMIT 1000000,20",
+        "median": 202.8,
+        "samples": [
+          202.8,
+          215.6,
+          183.9
+        ]
+      },
+      {
+        "name": "group_batch",
+        "desc": "按批次分组统计",
+        "median": 0.4,
+        "samples": [
+          0.7,
+          0.4,
+          0.3
+        ]
+      },
+      {
+        "name": "like_name",
+        "desc": "校名中间模糊，无法走索引前缀",
+        "median": 0.4,
+        "samples": [
+          1.0,
+          0.4,
+          0.3
+        ]
+      },
+      {
+        "name": "detail_join",
+        "desc": "院校详情：事实表回维表取专业名",
+        "median": 0.4,
+        "samples": [
+          0.4,
+          0.3,
+          0.9
+        ]
+      },
+      {
+        "name": "trend_school",
+        "desc": "单校历年趋势，idx_school_year",
+        "median": 7.7,
+        "samples": [
+          15.4,
+          7.7,
+          6.2
+        ]
+      },
+      {
+        "name": "order_by_score",
+        "desc": "按分数排序取前 20",
+        "median": 0.4,
+        "samples": [
+          0.7,
+          0.4,
+          0.4
+        ]
+      }
+    ]
+  }
+]
