@@ -1,0 +1,70 @@
+==============================================================================
+实验五  binlog 时间点恢复(PITR)演练 · 业务表版（志愿方案/明细）   开始时间 2026-12-22 16:27:51
+==============================================================================
+
+[0] 实例准备：源实例 3308（binlog ROW + GTID）、恢复目标实例 3309
+    源实例 3308: version=8.0.29 gtid_mode=ON log_bin=1 binlog_format=ROW server_id=3
+    目标实例 3309: version=8.0.29 port=3309 server_id=4
+
+[1] 源实例 3308 准备演练库 pitr_demo（复制 gaokao_db 的志愿业务表结构与维表数据）
+    考生方案: (('PL20261222PITR01', '2025 贵州物理类 580 分方案', 1, 30, Decimal('580.00'), 12000),)
+    方案 A 明细（冲/稳/保）: (('CHONG', 10), ('WEN', 10), ('BAO', 10))
+    初始快照: (1, 30, '17070.00', 30)
+
+[2] mysqldump 全量备份(--single-transaction --source-data=2)
+$ "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqldump.exe" -uroot -p123456 -h127.0.0.1 -P3308 --single-transaction --source-data=2 --set-gtid-purged=OFF --databases pitr_demo --add-drop-database --default-character-set=utf8mb4 > "D:\ClassE\gaokao-db-delivery\gaokao-db-delivery\tools\lab\out\_pitr_work\pitr_full.sql"
+    备份文件 D:\ClassE\gaokao-db-delivery\gaokao-db-delivery\tools\lab\out\_pitr_work\pitr_full.sql, 4,514,920 字节
+    备份头记录的位点: pitr-bin.000001 @ 435596061
+    备份头原文: -- CHANGE MASTER TO MASTER_LOG_FILE='pitr-bin.000001', MASTER_LOG_POS=435596061;
+
+[3] 备份后继续业务: 方案 A 提交(status 1->2)，新建方案 B（20 条明细）
+    方案 B id=2
+    方案表: ((1, 'PL20261222PITR01', 2, 30), (2, 'PL20261222PITR02', 1, 20))
+    明细分布(plan_id, 条数): ((1, 30), (2, 20))
+    误删前快照(期望恢复到的状态): 方案数=2 明细数=50 参考分合计=28450.00 最大明细id=50
+
+[4] 记录时间点 t_cut = 2026-12-22 16:28:00  (恢复将停在这一刻，此时业务已写完、误删尚未发生)
+
+[5] 模拟误操作: DELETE FROM volunteer_item WHERE plan_id=1（方案 A 的 30 条志愿明细被整批删掉）
+    误删后方案 A 剩余明细: 0 条
+    此时源库明细总数=20 (应为 20)
+
+[6] 误删后继续正常业务: 新建方案 C（15 条明细，切点之后，不应进入恢复结果）
+    方案 C id=3
+    源实例 binlog 文件: D:\ClassE\gaokao-db-delivery\_runtime\pitr_data\pitr-bin.000001 (存在=True)
+
+[7] 对照实验: 导入全备后不加 --stop-datetime，直接重放到最新，会发生什么
+    $ "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqlbinlog.exe" --start-position=435596061 --database=pitr_demo --skip-gtids "D:\ClassE\gaokao-db-delivery\_runtime\pitr_data\pitr-bin.000001" | "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -uroot -p123456 -h127.0.0.1 -P3309 --default-character-set=utf8mb4
+    重放到最新后的明细分布(plan_id, 条数): ((2, 20), (3, 15))
+    方案 A 明细行数=0（误删也被重放进来，仍为 0，没救回来）
+    方案 C 明细行数=15（切点之后的写入也混进来了）
+    结论: 必须用 --stop-datetime 停在误删之前，不能直接重放到最新。
+
+[8] 正式恢复: 重新导入全备 -> mysqlbinlog 从备份位点重放到 t_cut
+  8.1 清掉目标实例上的 pitr_demo，重新导入全量备份
+    导入备份后(恢复到备份时刻): 明细数=30（备份时只有方案 A 的 30 条）
+  8.2 mysqlbinlog 从备份位点重放到 t_cut
+    $ "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysqlbinlog.exe" --start-position=435596061 --stop-datetime="2026-12-22 16:28:00" --database=pitr_demo --skip-gtids "D:\ClassE\gaokao-db-delivery\_runtime\pitr_data\pitr-bin.000001" | "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe" -uroot -p123456 -h127.0.0.1 -P3309 --default-character-set=utf8mb4
+
+[9] 校验恢复结果
+    恢复后: 方案数=2 明细数=50 参考分合计=28450.00 最大明细id=50
+    误删前: 方案数=2 明细数=50 参考分合计=28450.00 最大明细id=50
+    与误删前快照一致: 是
+    被误删的方案 A 明细已找回: 30 / 30
+    方案 B 明细行数(应为 20): 20
+    切点之后的方案 C 明细行数(应为 0): 0
+    切点之后的方案 C 主表行数(应为 0): 0
+    恢复后方案表: (('PL20261222PITR01', 2, 30), ('PL20261222PITR02', 1, 20))
+    恢复后明细分布(plan_id, 条数): ((1, 30), (2, 20))
+    抽样核对方案 A 的第 1/10/20/30 条志愿:
+      seq_no=1 tier=CHONG school_id=1 major_id=1 ref_min_score=598.00 probability=26.00
+      seq_no=10 tier=CHONG school_id=35 major_id=10 ref_min_score=580.00 probability=35.00
+      seq_no=20 tier=WEN school_id=107 major_id=20 ref_min_score=560.00 probability=45.00
+      seq_no=30 tier=BAO school_id=165 major_id=30 ref_min_score=540.00 probability=55.00
+    恢复库表校验和: (('pitr_demo.volunteer_item', 248118579), ('pitr_demo.volunteer_plan', 1091849200))
+
+==============================================================================
+演练结论: 恢复后的方案数/明细数/参考分合计/最大 id 与误删前完全一致，方案 A 被误删的 30 条志愿明细全部找回（30/30），方案 B 的 20 条保留，切点之后的方案 C 15 条 0 混入。
+输出文件: D:\ClassE\gaokao-db-delivery\gaokao-db-delivery\tools\lab\out\pitr.txt
+完成时间 2026-12-22 16:28:17
+==============================================================================

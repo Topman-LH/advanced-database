@@ -1,0 +1,3343 @@
+{
+ "db": "gaokao_db",
+ "baseTables": 22,
+ "views": 5,
+ "foreignKeys": 12,
+ "checks": 16,
+ "triggers": [
+  {
+   "name": "trg_item_ins",
+   "table": "volunteer_item",
+   "timing": "AFTER",
+   "event": "INSERT",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, new_value, operator)\n  VALUES ('volunteer_item', 'INSERT', NEW.id,\n          CONCAT('plan=', NEW.plan_id, ';seq=', NEW.seq_no, ';school=', NEW.school_id,\n                 ';major=', NEW.major_id, ';tier=', NEW.tier),\n          'trigger');\nEND"
+  },
+  {
+   "name": "trg_item_upd",
+   "table": "volunteer_item",
+   "timing": "AFTER",
+   "event": "UPDATE",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, old_value, new_value, operator)\n  VALUES ('volunteer_item', 'UPDATE', NEW.id,\n          CONCAT('seq=', OLD.seq_no, ';school=', OLD.school_id, ';major=', OLD.major_id),\n          CONCAT('seq=', NEW.seq_no, ';school=', NEW.school_id, ';major=', NEW.major_id),\n          'trigger');\nEND"
+  },
+  {
+   "name": "trg_item_del",
+   "table": "volunteer_item",
+   "timing": "AFTER",
+   "event": "DELETE",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, old_value, operator)\n  VALUES ('volunteer_item', 'DELETE', OLD.id,\n          CONCAT('plan=', OLD.plan_id, ';seq=', OLD.seq_no), 'trigger');\nEND"
+  },
+  {
+   "name": "trg_plan_ins",
+   "table": "volunteer_plan",
+   "timing": "AFTER",
+   "event": "INSERT",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, new_value, operator)\n  VALUES ('volunteer_plan', 'INSERT', NEW.id,\n          CONCAT('plan_no=', NEW.plan_no, ';user_id=', NEW.user_id,\n                 ';score=', NEW.score, ';rank=', NEW.rank_no, ';items=', NEW.item_count),\n          'trigger');\nEND"
+  },
+  {
+   "name": "trg_plan_upd",
+   "table": "volunteer_plan",
+   "timing": "AFTER",
+   "event": "UPDATE",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, old_value, new_value, operator)\n  VALUES ('volunteer_plan', 'UPDATE', NEW.id,\n          CONCAT('status=', OLD.status, ';items=', OLD.item_count, ';ver=', OLD.version),\n          CONCAT('status=', NEW.status, ';items=', NEW.item_count, ';ver=', NEW.version),\n          'trigger');\nEND"
+  },
+  {
+   "name": "trg_plan_del",
+   "table": "volunteer_plan",
+   "timing": "AFTER",
+   "event": "DELETE",
+   "stmt": "BEGIN\n  INSERT INTO log_audit (table_name, action_type, record_id, old_value, operator)\n  VALUES ('volunteer_plan', 'DELETE', OLD.id,\n          CONCAT('plan_no=', OLD.plan_no, ';user_id=', OLD.user_id), 'trigger');\nEND"
+  }
+ ],
+ "routines": [
+  {
+   "name": "fn_rank_to_score",
+   "type": "FUNCTION",
+   "returnType": "smallint",
+   "comment": ""
+  },
+  {
+   "name": "fn_score_to_rank",
+   "type": "FUNCTION",
+   "returnType": "int",
+   "comment": ""
+  },
+  {
+   "name": "sp_clone_plan",
+   "type": "PROCEDURE",
+   "returnType": "",
+   "comment": ""
+  },
+  {
+   "name": "sp_save_plan",
+   "type": "PROCEDURE",
+   "returnType": "",
+   "comment": ""
+  }
+ ],
+ "totalMB": 785.9,
+ "tables": [
+  {
+   "name": "ai_message",
+   "type": "BASE TABLE",
+   "comment": "AI 对话消息明细",
+   "rows": 260,
+   "mb": 0.2,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "record_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "role",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "user/assistant",
+     "pos": 3
+    },
+    {
+     "name": "content",
+     "type": "text",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "token_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "seq_no",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": "1",
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 7
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_msg_record",
+     "unique": false,
+     "cols": [
+      "record_id",
+      "seq_no"
+     ],
+     "cardinality": 121
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 242
+    }
+   ],
+   "fks": [
+    {
+     "col": "record_id",
+     "refTable": "ai_record",
+     "refCol": "id",
+     "constraint": "fk_msg_record",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [
+    {
+     "name": "chk_msg_role",
+     "clause": "(`role` in (_utf8mb4\\'user\\',_utf8mb4\\'assistant\\'))"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "ai_record",
+   "type": "BASE TABLE",
+   "comment": "AI 咨询记录",
+   "rows": 130,
+   "mb": 0.2,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "user_id",
+     "type": "bigint unsigned",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "提问用户，游客为空",
+     "pos": 2
+    },
+    {
+     "name": "question",
+     "type": "varchar(500)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "answer",
+     "type": "text",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "mode",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": "CONSULT",
+     "extra": "",
+     "comment": "CONSULT/RAG/NL2SQL/PLAN_REVIEW",
+     "pos": 5
+    },
+    {
+     "name": "ref_schools",
+     "type": "varchar(500)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "检索命中的院校ID，逗号分隔",
+     "pos": 6
+    },
+    {
+     "name": "ref_chunks",
+     "type": "varchar(500)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "RAG 命中的 chunk id，逗号分隔",
+     "pos": 7
+    },
+    {
+     "name": "token_in",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "token_out",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "cost_ms",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 11
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_ai_user",
+     "unique": false,
+     "cols": [
+      "user_id",
+      "create_time"
+     ],
+     "cardinality": 2
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 121
+    }
+   ],
+   "fks": [
+    {
+     "col": "user_id",
+     "refTable": "sys_user",
+     "refCol": "id",
+     "constraint": "fk_ai_user",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_batch",
+   "type": "BASE TABLE",
+   "comment": "批次维度",
+   "rows": 358,
+   "mb": 0.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "batch_name",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "本科批/专科批/提前批",
+     "pos": 2
+    },
+    {
+     "name": "batch_code",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "level",
+     "type": "tinyint unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "1本科 2专科 3提前",
+     "pos": 4
+    }
+   ],
+   "indexes": [
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 357
+    },
+    {
+     "name": "uk_batch_code",
+     "unique": true,
+     "cols": [
+      "batch_code"
+     ],
+     "cardinality": 357
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_major",
+   "type": "BASE TABLE",
+   "comment": "专业维度",
+   "rows": 36885,
+   "mb": 12.3,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "major_name",
+     "type": "varchar(128)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "专业名原文，含源数据的招生备注",
+     "pos": 2
+    },
+    {
+     "name": "std_name",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "规范专业名，去掉办学地点/身高/学费等备注后的名字",
+     "pos": 3
+    },
+    {
+     "name": "category",
+     "type": "varchar(32)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "门类，如工学",
+     "pos": 4
+    },
+    {
+     "name": "discipline",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "专业类",
+     "pos": 5
+    },
+    {
+     "name": "duration",
+     "type": "tinyint unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "4",
+     "extra": "",
+     "comment": "学制年数",
+     "pos": 6
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_major_category",
+     "unique": false,
+     "cols": [
+      "category"
+     ],
+     "cardinality": 12
+    },
+    {
+     "name": "idx_major_std",
+     "unique": false,
+     "cols": [
+      "std_name"
+     ],
+     "cardinality": 12517
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 35652
+    },
+    {
+     "name": "uk_major_name",
+     "unique": true,
+     "cols": [
+      "major_name"
+     ],
+     "cardinality": 35652
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_province",
+   "type": "BASE TABLE",
+   "comment": "省份维度",
+   "rows": 34,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "省份ID",
+     "pos": 1
+    },
+    {
+     "name": "province_name",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "省份名称",
+     "pos": 2
+    },
+    {
+     "name": "province_code",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "拼音编码，与源数据目录一致",
+     "pos": 3
+    },
+    {
+     "name": "region",
+     "type": "varchar(16)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "大区",
+     "pos": 4
+    }
+   ],
+   "indexes": [
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 34
+    },
+    {
+     "name": "uk_province_code",
+     "unique": true,
+     "cols": [
+      "province_code"
+     ],
+     "cardinality": 34
+    },
+    {
+     "name": "uk_province_name",
+     "unique": true,
+     "cols": [
+      "province_name"
+     ],
+     "cardinality": 34
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_school",
+   "type": "BASE TABLE",
+   "comment": "院校维度",
+   "rows": 3251,
+   "mb": 2.9,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "school_name",
+     "type": "varchar(128)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "院校名称",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "所在地省份",
+     "pos": 3
+    },
+    {
+     "name": "city",
+     "type": "varchar(32)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "所在地级市",
+     "pos": 4
+    },
+    {
+     "name": "school_type",
+     "type": "varchar(16)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "综合/理工/师范/医药",
+     "pos": 5
+    },
+    {
+     "name": "nature",
+     "type": "varchar(16)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "公办/民办",
+     "pos": 6
+    },
+    {
+     "name": "level",
+     "type": "varchar(16)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "本科/专科",
+     "pos": 7
+    },
+    {
+     "name": "is_985",
+     "type": "tinyint(1)",
+     "nullable": false,
+     "key": "MUL",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "is_211",
+     "type": "tinyint(1)",
+     "nullable": false,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "is_double_first",
+     "type": "tinyint(1)",
+     "nullable": false,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "intro",
+     "type": "varchar(500)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 11
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 12
+    },
+    {
+     "name": "update_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "comment": "",
+     "pos": 13
+    },
+    {
+     "name": "lng",
+     "type": "decimal(10,5)",
+     "nullable": true,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "经度，地图打点用",
+     "pos": 14
+    },
+    {
+     "name": "lat",
+     "type": "decimal(10,5)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "纬度",
+     "pos": 15
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_city",
+     "unique": false,
+     "cols": [
+      "city"
+     ],
+     "cardinality": 326
+    },
+    {
+     "name": "idx_geo",
+     "unique": false,
+     "cols": [
+      "lng",
+      "lat"
+     ],
+     "cardinality": 345
+    },
+    {
+     "name": "idx_nature_level",
+     "unique": false,
+     "cols": [
+      "nature",
+      "level"
+     ],
+     "cardinality": 5
+    },
+    {
+     "name": "idx_school_ft",
+     "unique": false,
+     "cols": [
+      "school_name"
+     ],
+     "cardinality": 3108
+    },
+    {
+     "name": "idx_school_province",
+     "unique": false,
+     "cols": [
+      "province_id"
+     ],
+     "cardinality": 33
+    },
+    {
+     "name": "idx_tag",
+     "unique": false,
+     "cols": [
+      "is_985",
+      "is_211",
+      "is_double_first"
+     ],
+     "cardinality": 2
+    },
+    {
+     "name": "idx_type",
+     "unique": false,
+     "cols": [
+      "school_type"
+     ],
+     "cardinality": 12
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 3108
+    },
+    {
+     "name": "uk_school_name",
+     "unique": true,
+     "cols": [
+      "school_name"
+     ],
+     "cardinality": 3108
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_score_rank",
+   "type": "BASE TABLE",
+   "comment": "一分一段表",
+   "rows": 147340,
+   "mb": 22.5,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "score",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "分数",
+     "pos": 5
+    },
+    {
+     "name": "rank_no",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "累计位次",
+     "pos": 6
+    },
+    {
+     "name": "same_score_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "同分人数",
+     "pos": 7
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_rank_lookup",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "rank_no"
+     ],
+     "cardinality": 27
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 147059
+    },
+    {
+     "name": "uk_rank",
+     "unique": true,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "score"
+     ],
+     "cardinality": 27
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "dim_subject",
+   "type": "BASE TABLE",
+   "comment": "科类维度",
+   "rows": 7,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "subject_name",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "物理类/历史类/理科/文科",
+     "pos": 2
+    },
+    {
+     "name": "subject_code",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "category",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "science/arts",
+     "pos": 4
+    }
+   ],
+   "indexes": [
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 7
+    },
+    {
+     "name": "uk_subject_code",
+     "unique": true,
+     "cols": [
+      "subject_code"
+     ],
+     "cardinality": 7
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "fact_enrollment_plan",
+   "type": "BASE TABLE",
+   "comment": "招生计划事实表",
+   "rows": 4888317,
+   "mb": 319.2,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "batch_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "major_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "major_group",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "专业组代码",
+     "pos": 8
+    },
+    {
+     "name": "plan_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "计划数",
+     "pos": 9
+    },
+    {
+     "name": "tuition",
+     "type": "decimal(10,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "remark",
+     "type": "varchar(255)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 11
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 12
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_plan_major",
+     "unique": false,
+     "cols": [
+      "major_id",
+      "dt_year"
+     ],
+     "cardinality": 15020
+    },
+    {
+     "name": "idx_plan_query",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "school_id"
+     ],
+     "cardinality": 180
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id",
+      "dt_year"
+     ],
+     "cardinality": 4873616
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [
+    {
+     "name": "p2017",
+     "desc": "2018"
+    },
+    {
+     "name": "p2018",
+     "desc": "2019"
+    },
+    {
+     "name": "p2019",
+     "desc": "2020"
+    },
+    {
+     "name": "p2020",
+     "desc": "2021"
+    },
+    {
+     "name": "p2021",
+     "desc": "2022"
+    },
+    {
+     "name": "p2022",
+     "desc": "2023"
+    },
+    {
+     "name": "p2023",
+     "desc": "2024"
+    },
+    {
+     "name": "p2024",
+     "desc": "2025"
+    },
+    {
+     "name": "p2025",
+     "desc": "2026"
+    },
+    {
+     "name": "pmax",
+     "desc": "MAXVALUE"
+    }
+   ],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "fact_major_admission",
+   "type": "BASE TABLE",
+   "comment": "专业录取分数事实表",
+   "rows": 3731854,
+   "mb": 324.5,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "batch_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "major_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "major_group",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "min_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "最低分",
+     "pos": 9
+    },
+    {
+     "name": "avg_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "min_rank",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "最低位次",
+     "pos": 11
+    },
+    {
+     "name": "admit_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "录取人数",
+     "pos": 12
+    },
+    {
+     "name": "tuition",
+     "type": "decimal(10,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 13
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_cover",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "school_id",
+      "major_id",
+      "min_score",
+      "min_rank"
+     ],
+     "cardinality": 186
+    },
+    {
+     "name": "idx_reco",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "min_rank"
+     ],
+     "cardinality": 200
+    },
+    {
+     "name": "idx_school",
+     "unique": false,
+     "cols": [
+      "school_id"
+     ],
+     "cardinality": 18135
+    },
+    {
+     "name": "idx_school_year",
+     "unique": false,
+     "cols": [
+      "school_id",
+      "dt_year",
+      "major_id"
+     ],
+     "cardinality": 19301
+    },
+    {
+     "name": "idx_stats_cover",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "min_score",
+      "batch_id",
+      "major_id",
+      "school_id"
+     ],
+     "cardinality": 193
+    },
+    {
+     "name": "idx_trend",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "subject_id",
+      "dt_year"
+     ],
+     "cardinality": 193
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id",
+      "dt_year"
+     ],
+     "cardinality": 3698410
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [
+    {
+     "name": "p2017",
+     "desc": "2018"
+    },
+    {
+     "name": "p2018",
+     "desc": "2019"
+    },
+    {
+     "name": "p2019",
+     "desc": "2020"
+    },
+    {
+     "name": "p2020",
+     "desc": "2021"
+    },
+    {
+     "name": "p2021",
+     "desc": "2022"
+    },
+    {
+     "name": "p2022",
+     "desc": "2023"
+    },
+    {
+     "name": "p2023",
+     "desc": "2024"
+    },
+    {
+     "name": "p2024",
+     "desc": "2025"
+    },
+    {
+     "name": "p2025",
+     "desc": "2026"
+    },
+    {
+     "name": "pmax",
+     "desc": "MAXVALUE"
+    }
+   ],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "fact_major_admission_archive",
+   "type": "BASE TABLE",
+   "comment": "录取分数归档表（2022-2023 历史数据）",
+   "rows": 0,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "batch_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "major_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "major_group",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "min_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "avg_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "min_rank",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 11
+    },
+    {
+     "name": "admit_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 12
+    },
+    {
+     "name": "tuition",
+     "type": "decimal(10,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 13
+    },
+    {
+     "name": "archived_at",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 14
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_archive_query",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "min_rank"
+     ],
+     "cardinality": 0
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 0
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "fact_school_admission",
+   "type": "BASE TABLE",
+   "comment": "院校投档线事实表",
+   "rows": 706722,
+   "mb": 83.9,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "batch_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "min_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "min_rank",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "admit_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_school_adm",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "subject_id",
+      "school_id"
+     ],
+     "cardinality": 219
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id",
+      "dt_year"
+     ],
+     "cardinality": 706302
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [
+    {
+     "name": "p2017",
+     "desc": "2018"
+    },
+    {
+     "name": "p2018",
+     "desc": "2019"
+    },
+    {
+     "name": "p2019",
+     "desc": "2020"
+    },
+    {
+     "name": "p2020",
+     "desc": "2021"
+    },
+    {
+     "name": "p2021",
+     "desc": "2022"
+    },
+    {
+     "name": "p2022",
+     "desc": "2023"
+    },
+    {
+     "name": "p2023",
+     "desc": "2024"
+    },
+    {
+     "name": "p2024",
+     "desc": "2025"
+    },
+    {
+     "name": "p2025",
+     "desc": "2026"
+    },
+    {
+     "name": "pmax",
+     "desc": "MAXVALUE"
+    }
+   ],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "kb_chunk",
+   "type": "BASE TABLE",
+   "comment": "知识库分块与向量",
+   "rows": 269,
+   "mb": 0.5,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "doc_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "chunk_no",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": "1",
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "content",
+     "type": "text",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "embedding",
+     "type": "text",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "128 维特征哈希向量 JSON，字符 uni/bi-gram 带符号哈希后 L2 归一",
+     "pos": 5
+    },
+    {
+     "name": "token_len",
+     "type": "smallint unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 7
+    }
+   ],
+   "indexes": [
+    {
+     "name": "ft_chunk",
+     "unique": false,
+     "cols": [
+      "content"
+     ],
+     "cardinality": 239
+    },
+    {
+     "name": "idx_chunk_doc",
+     "unique": false,
+     "cols": [
+      "doc_id"
+     ],
+     "cardinality": 194
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 239
+    }
+   ],
+   "fks": [
+    {
+     "col": "doc_id",
+     "refTable": "kb_document",
+     "refCol": "id",
+     "constraint": "fk_chunk_doc",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "kb_document",
+   "type": "BASE TABLE",
+   "comment": "知识库文档（RAG 检索的原始文档）",
+   "rows": 194,
+   "mb": 0.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "title",
+     "type": "varchar(128)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "文档标题",
+     "pos": 2
+    },
+    {
+     "name": "category",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "school/major/policy",
+     "pos": 3
+    },
+    {
+     "name": "source",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "数据来源",
+     "pos": 4
+    },
+    {
+     "name": "summary",
+     "type": "varchar(255)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 6
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_kb_doc_cat",
+     "unique": false,
+     "cols": [
+      "category"
+     ],
+     "cardinality": 3
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 194
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "log_audit",
+   "type": "BASE TABLE",
+   "comment": "审计日志，由触发器写入",
+   "rows": 90,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "table_name",
+     "type": "varchar(64)",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "action_type",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "INSERT/UPDATE/DELETE",
+     "pos": 3
+    },
+    {
+     "name": "record_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "old_value",
+     "type": "text",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "new_value",
+     "type": "text",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "operator",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 8
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_audit_table",
+     "unique": false,
+     "cols": [
+      "table_name",
+      "create_time"
+     ],
+     "cardinality": 2
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 89
+    }
+   ],
+   "fks": [],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "log_recommend",
+   "type": "BASE TABLE",
+   "comment": "推荐调用日志",
+   "rows": 28,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "user_id",
+     "type": "bigint unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "考生分数，按位次查询时为空",
+     "pos": 5
+    },
+    {
+     "name": "rank_no",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "考生位次",
+     "pos": 6
+    },
+    {
+     "name": "result_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "cost_ms",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "cache_hit",
+     "type": "tinyint(1)",
+     "nullable": false,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "MUL",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 10
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_log_rank",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "subject_id",
+      "rank_no"
+     ],
+     "cardinality": 1
+    },
+    {
+     "name": "idx_log_time",
+     "unique": false,
+     "cols": [
+      "create_time"
+     ],
+     "cardinality": 26
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 26
+    }
+   ],
+   "fks": [],
+   "checks": [
+    {
+     "name": "chk_reco_cnt",
+     "clause": "(`result_count` >= 0)"
+    },
+    {
+     "name": "chk_reco_cost",
+     "clause": "(`cost_ms` >= 0)"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "stat_school_major",
+   "type": "BASE TABLE",
+   "comment": "院校专业热度汇总",
+   "rows": 100181,
+   "mb": 19.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "major_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "dt_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "admit_count",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "avg_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "min_rank",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "hot_score",
+     "type": "decimal(8,2)",
+     "nullable": true,
+     "key": "",
+     "default": "0.00",
+     "extra": "",
+     "comment": "热度分，由录取人数与位次加权",
+     "pos": 9
+    },
+    {
+     "name": "update_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "comment": "",
+     "pos": 10
+    }
+   ],
+   "indexes": [
+    {
+     "name": "fk_stat_major",
+     "unique": false,
+     "cols": [
+      "major_id"
+     ],
+     "cardinality": 1687
+    },
+    {
+     "name": "idx_stat_hot",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "dt_year",
+      "hot_score"
+     ],
+     "cardinality": 1
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 99974
+    },
+    {
+     "name": "uk_stat",
+     "unique": true,
+     "cols": [
+      "school_id",
+      "major_id",
+      "province_id",
+      "dt_year"
+     ],
+     "cardinality": 1835
+    }
+   ],
+   "fks": [
+    {
+     "col": "major_id",
+     "refTable": "dim_major",
+     "refCol": "id",
+     "constraint": "fk_stat_major",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    },
+    {
+     "col": "school_id",
+     "refTable": "dim_school",
+     "refCol": "id",
+     "constraint": "fk_stat_school",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "sys_dict",
+   "type": "BASE TABLE",
+   "comment": "字典表",
+   "rows": 391,
+   "mb": 0.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "dict_type",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "batch/subject/tag",
+     "pos": 2
+    },
+    {
+     "name": "dict_code",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "dict_label",
+     "type": "varchar(64)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "sort_no",
+     "type": "smallint unsigned",
+     "nullable": true,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "status",
+     "type": "tinyint",
+     "nullable": false,
+     "key": "",
+     "default": "1",
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    }
+   ],
+   "indexes": [
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 391
+    },
+    {
+     "name": "uk_dict",
+     "unique": true,
+     "cols": [
+      "dict_type",
+      "dict_code"
+     ],
+     "cardinality": 8
+    }
+   ],
+   "fks": [],
+   "checks": [
+    {
+     "name": "chk_dict_status",
+     "clause": "(`status` in (0,1))"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "sys_user",
+   "type": "BASE TABLE",
+   "comment": "用户账号",
+   "rows": 4,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "username",
+     "type": "varchar(64)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "登录账号",
+     "pos": 2
+    },
+    {
+     "name": "password_hash",
+     "type": "varchar(128)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "PBKDF2-HMAC-SHA256 哈希，格式 pbkdf2$迭代次数$盐$哈希",
+     "pos": 3
+    },
+    {
+     "name": "real_name",
+     "type": "varchar(32)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "phone",
+     "type": "varchar(20)",
+     "nullable": true,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "role",
+     "type": "varchar(16)",
+     "nullable": false,
+     "key": "",
+     "default": "STUDENT",
+     "extra": "",
+     "comment": "STUDENT考生/TEACHER教师/ADMIN管理员",
+     "pos": 6
+    },
+    {
+     "name": "status",
+     "type": "tinyint",
+     "nullable": false,
+     "key": "",
+     "default": "1",
+     "extra": "",
+     "comment": "1正常 0禁用",
+     "pos": 7
+    },
+    {
+     "name": "last_login_at",
+     "type": "datetime",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "update_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "comment": "",
+     "pos": 10
+    }
+   ],
+   "indexes": [
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 4
+    },
+    {
+     "name": "uk_phone",
+     "unique": true,
+     "cols": [
+      "phone"
+     ],
+     "cardinality": 4
+    },
+    {
+     "name": "uk_username",
+     "unique": true,
+     "cols": [
+      "username"
+     ],
+     "cardinality": 4
+    }
+   ],
+   "fks": [],
+   "checks": [
+    {
+     "name": "chk_user_role",
+     "clause": "(`role` in (_utf8mb4\\'STUDENT\\',_utf8mb4\\'TEACHER\\',_utf8mb4\\'ADMIN\\'))"
+    },
+    {
+     "name": "chk_user_status",
+     "clause": "(`status` in (0,1))"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "user_profile",
+   "type": "BASE TABLE",
+   "comment": "考生档案",
+   "rows": 1,
+   "mb": 0.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "user_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "exam_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": "2026",
+     "extra": "",
+     "comment": "",
+     "pos": 3
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "score",
+     "type": "decimal(6,2)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "rank_no",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "位次，由一分一段换算",
+     "pos": 7
+    },
+    {
+     "name": "city_pref",
+     "type": "varchar(128)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "偏好城市，逗号分隔",
+     "pos": 8
+    },
+    {
+     "name": "major_pref",
+     "type": "varchar(255)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "偏好专业关键词",
+     "pos": 9
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "update_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "comment": "",
+     "pos": 11
+    }
+   ],
+   "indexes": [
+    {
+     "name": "fk_profile_subject",
+     "unique": false,
+     "cols": [
+      "subject_id"
+     ],
+     "cardinality": 0
+    },
+    {
+     "name": "idx_profile_rank",
+     "unique": false,
+     "cols": [
+      "province_id",
+      "exam_year",
+      "subject_id",
+      "rank_no"
+     ],
+     "cardinality": 0
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 0
+    },
+    {
+     "name": "uk_profile_user",
+     "unique": true,
+     "cols": [
+      "user_id"
+     ],
+     "cardinality": 0
+    }
+   ],
+   "fks": [
+    {
+     "col": "province_id",
+     "refTable": "dim_province",
+     "refCol": "id",
+     "constraint": "fk_profile_province",
+     "delete": "RESTRICT",
+     "update": "NO ACTION"
+    },
+    {
+     "col": "subject_id",
+     "refTable": "dim_subject",
+     "refCol": "id",
+     "constraint": "fk_profile_subject",
+     "delete": "RESTRICT",
+     "update": "NO ACTION"
+    },
+    {
+     "col": "user_id",
+     "refTable": "sys_user",
+     "refCol": "id",
+     "constraint": "fk_profile_user",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [
+    {
+     "name": "chk_profile_rank",
+     "clause": "((`rank_no` is null) or (`rank_no` > 0))"
+    },
+    {
+     "name": "chk_profile_score",
+     "clause": "(`score` between 0 and 750)"
+    },
+    {
+     "name": "chk_profile_year",
+     "clause": "(`exam_year` between 2017 and 2035)"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "volunteer_item",
+   "type": "BASE TABLE",
+   "comment": "志愿明细",
+   "rows": 22,
+   "mb": 0.1,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "plan_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "seq_no",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "志愿顺序 1-36",
+     "pos": 3
+    },
+    {
+     "name": "tier",
+     "type": "varchar(8)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "CHONG/WEN/BAO",
+     "pos": 4
+    },
+    {
+     "name": "school_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "major_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "ref_min_score",
+     "type": "decimal(6,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "参考最低分",
+     "pos": 7
+    },
+    {
+     "name": "ref_min_rank",
+     "type": "int unsigned",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "参考最低位次",
+     "pos": 8
+    },
+    {
+     "name": "probability",
+     "type": "decimal(5,2)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "录取概率百分比",
+     "pos": 9
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 10
+    }
+   ],
+   "indexes": [
+    {
+     "name": "fk_item_major",
+     "unique": false,
+     "cols": [
+      "major_id"
+     ],
+     "cardinality": 10
+    },
+    {
+     "name": "idx_item_school",
+     "unique": false,
+     "cols": [
+      "school_id"
+     ],
+     "cardinality": 11
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 22
+    },
+    {
+     "name": "uk_plan_seq",
+     "unique": true,
+     "cols": [
+      "plan_id",
+      "seq_no"
+     ],
+     "cardinality": 2
+    }
+   ],
+   "fks": [
+    {
+     "col": "major_id",
+     "refTable": "dim_major",
+     "refCol": "id",
+     "constraint": "fk_item_major",
+     "delete": "RESTRICT",
+     "update": "NO ACTION"
+    },
+    {
+     "col": "plan_id",
+     "refTable": "volunteer_plan",
+     "refCol": "id",
+     "constraint": "fk_item_plan",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    },
+    {
+     "col": "school_id",
+     "refTable": "dim_school",
+     "refCol": "id",
+     "constraint": "fk_item_school",
+     "delete": "RESTRICT",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [
+    {
+     "name": "chk_item_seq",
+     "clause": "(`seq_no` between 1 and 96)"
+    },
+    {
+     "name": "chk_item_tier",
+     "clause": "(`tier` in (_utf8mb4\\'CHONG\\',_utf8mb4\\'WEN\\',_utf8mb4\\'BAO\\'))"
+    },
+    {
+     "name": "chk_item_prob",
+     "clause": "((`probability` is null) or ((`probability` >= 0) and (`probability` <= 100)))"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "volunteer_plan",
+   "type": "BASE TABLE",
+   "comment": "志愿方案主表",
+   "rows": 2,
+   "mb": 0.0,
+   "columns": [
+    {
+     "name": "id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "PRI",
+     "default": null,
+     "extra": "auto_increment",
+     "comment": "",
+     "pos": 1
+    },
+    {
+     "name": "user_id",
+     "type": "bigint unsigned",
+     "nullable": false,
+     "key": "MUL",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 2
+    },
+    {
+     "name": "plan_no",
+     "type": "varchar(32)",
+     "nullable": false,
+     "key": "UNI",
+     "default": null,
+     "extra": "",
+     "comment": "方案编号 PL20261214xxxx",
+     "pos": 3
+    },
+    {
+     "name": "title",
+     "type": "varchar(64)",
+     "nullable": true,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 4
+    },
+    {
+     "name": "exam_year",
+     "type": "smallint unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 5
+    },
+    {
+     "name": "province_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 6
+    },
+    {
+     "name": "subject_id",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 7
+    },
+    {
+     "name": "score",
+     "type": "decimal(6,2)",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 8
+    },
+    {
+     "name": "rank_no",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": null,
+     "extra": "",
+     "comment": "",
+     "pos": 9
+    },
+    {
+     "name": "item_count",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "",
+     "pos": 10
+    },
+    {
+     "name": "status",
+     "type": "tinyint",
+     "nullable": false,
+     "key": "",
+     "default": "1",
+     "extra": "",
+     "comment": "1草稿 2已提交 3已归档",
+     "pos": 11
+    },
+    {
+     "name": "version",
+     "type": "int unsigned",
+     "nullable": false,
+     "key": "",
+     "default": "0",
+     "extra": "",
+     "comment": "乐观锁版本号",
+     "pos": 12
+    },
+    {
+     "name": "create_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED",
+     "comment": "",
+     "pos": 13
+    },
+    {
+     "name": "update_time",
+     "type": "datetime",
+     "nullable": false,
+     "key": "",
+     "default": "CURRENT_TIMESTAMP",
+     "extra": "DEFAULT_GENERATED on update CURRENT_TIMESTAMP",
+     "comment": "",
+     "pos": 14
+    }
+   ],
+   "indexes": [
+    {
+     "name": "idx_plan_user",
+     "unique": false,
+     "cols": [
+      "user_id",
+      "create_time"
+     ],
+     "cardinality": 1
+    },
+    {
+     "name": "PRIMARY",
+     "unique": true,
+     "cols": [
+      "id"
+     ],
+     "cardinality": 3
+    },
+    {
+     "name": "uk_plan_no",
+     "unique": true,
+     "cols": [
+      "plan_no"
+     ],
+     "cardinality": 3
+    }
+   ],
+   "fks": [
+    {
+     "col": "user_id",
+     "refTable": "sys_user",
+     "refCol": "id",
+     "constraint": "fk_plan_user",
+     "delete": "CASCADE",
+     "update": "NO ACTION"
+    }
+   ],
+   "checks": [
+    {
+     "name": "chk_plan_rank",
+     "clause": "(`rank_no` > 0)"
+    },
+    {
+     "name": "chk_plan_score",
+     "clause": "(`score` between 0 and 750)"
+    },
+    {
+     "name": "chk_plan_status",
+     "clause": "(`status` in (1,2,3))"
+    },
+    {
+     "name": "chk_plan_items",
+     "clause": "(`item_count` between 0 and 96)"
+    }
+   ],
+   "partitions": [],
+   "collation": "utf8mb4_0900_ai_ci"
+  },
+  {
+   "name": "v_major_std",
+   "type": "VIEW",
+   "comment": "VIEW",
+   "definition": "select `gaokao_db`.`dim_major`.`std_name` AS `std_name`,count(0) AS `variant_count`,count(distinct `gaokao_db`.`dim_major`.`category`) AS `category_count`,group_concat(distinct `gaokao_db`.`dim_major`.`category` order by `gaokao_db`.`dim_major`.`category` ASC separator '/') AS `categories`,min(`gaokao_db`.`dim_major`.`major_name`) AS `sample_raw_name` from `gaokao_db`.`dim_major` group by `gaokao_db`.`dim_major`.`std_name`"
+  },
+  {
+   "name": "v_province_year_coverage",
+   "type": "VIEW",
+   "comment": "VIEW",
+   "definition": "select `p`.`province_name` AS `province_name`,`y`.`dt_year` AS `dt_year`,coalesce(`pl`.`cnt`,0) AS `plan_rows`,coalesce(`ma`.`cnt`,0) AS `admission_rows`,coalesce(`sa`.`cnt`,0) AS `school_rows`,coalesce(`sr`.`cnt`,0) AS `rank_rows`,round(((100 * coalesce(`ma`.`null_rank`,0)) / nullif(`ma`.`cnt`,0)),1) AS `null_rank_pct` from (((((`gaokao_db`.`dim_province` `p` join (select distinct `gaokao_db`.`fact_major_admission`.`dt_year` AS `dt_year` from `gaokao_db`.`fact_major_admission`) `y`) left join (select `gaokao_db`.`fact_enrollment_plan`.`province_id` AS `province_id`,`gaokao_db`.`fact_enrollment_plan`.`dt_year` AS `dt_year`,count(0) AS `cnt` from `gaokao_db`.`fact_enrollment_plan` group by `gaokao_db`.`fact_enrollment_plan`.`province_id`,`gaokao_db`.`fact_enrollment_plan`.`dt_year`) `pl` on(((`pl`.`province_id` = `p`.`id`) and (`pl`.`dt_year` = `y`.`dt_year`)))) left join (select `gaokao_db`.`fact_major_admission`.`province_id` AS `province_id`,`gaokao_db`.`fact_major_admission`.`dt_year` AS `dt_year`,count(0) AS `cnt`,sum((`gaokao_db`.`fact_major_admission`.`min_rank` is null)) AS `null_rank` from `gaokao_db`.`fact_major_admission` group by `gaokao_db`.`fact_major_admission`.`province_id`,`gaokao_db`.`fact_major_admission`.`dt_year`) `ma` on(((`ma`.`province_id` = `p`.`id`) and (`ma`.`dt_year` = `y`.`dt_year`)))) left join (select `gaokao_db`.`fact_school_admission`.`province_id` AS `province_id`,`gaokao_db`.`fact_school_admission`.`dt_year` AS `dt_year`,count(0) AS `cnt` from `gaokao_db`.`fact_school_admission` group by `gaokao_db`.`fact_school_admission`.`province_id`,`gaokao_db`.`fact_school_admission`.`dt_year`) `sa` on(((`sa`.`province_id` = `p`.`id`) and (`sa`.`dt_year` = `y`.`dt_year`)))) left join (select `gaokao_db`.`dim_score_rank`.`province_id` AS `province_id`,`gaokao_db`.`dim_score_rank`.`dt_year` AS `dt_year`,count(0) AS `cnt` from `gaokao_db`.`dim_score_rank` group by `gaokao_db`.`dim_score_rank`.`province_id`,`gaokao_db`.`dim_score_rank`.`dt_year`) `sr` on(((`sr`.`province_id` = `p`.`id`) and (`sr`.`dt_year` = `y`.`dt_year`)))) where (`p`.`id` <= 31)"
+  },
+  {
+   "name": "v_reco_pool",
+   "type": "VIEW",
+   "comment": "VIEW",
+   "definition": "select `f`.`province_id` AS `province_id`,`f`.`dt_year` AS `dt_year`,`f`.`subject_id` AS `subject_id`,`f`.`batch_id` AS `batch_id`,`f`.`school_id` AS `school_id`,`s`.`school_name` AS `school_name`,`s`.`province_id` AS `school_province_id`,`s`.`city` AS `city`,`s`.`school_type` AS `school_type`,`s`.`level` AS `level`,`s`.`is_985` AS `is_985`,`s`.`is_211` AS `is_211`,`s`.`is_double_first` AS `is_double_first`,`f`.`major_id` AS `major_id`,`m`.`std_name` AS `major_name`,`m`.`category` AS `category`,`f`.`min_score` AS `min_score`,`f`.`min_rank` AS `min_rank`,`f`.`admit_count` AS `admit_count` from ((`gaokao_db`.`fact_major_admission` `f` join `gaokao_db`.`dim_school` `s` on((`s`.`id` = `f`.`school_id`))) join `gaokao_db`.`dim_major` `m` on((`m`.`id` = `f`.`major_id`)))"
+  },
+  {
+   "name": "v_school_latest_admission",
+   "type": "VIEW",
+   "comment": "VIEW",
+   "definition": "select `f`.`school_id` AS `school_id`,`f`.`province_id` AS `province_id`,`f`.`subject_id` AS `subject_id`,`f`.`dt_year` AS `dt_year`,`f`.`min_score` AS `min_score`,`f`.`min_rank` AS `min_rank`,`f`.`admit_count` AS `admit_count`,`b`.`batch_name` AS `batch_name` from ((select `gaokao_db`.`fact_school_admission`.`school_id` AS `school_id`,`gaokao_db`.`fact_school_admission`.`province_id` AS `province_id`,`gaokao_db`.`fact_school_admission`.`subject_id` AS `subject_id`,`gaokao_db`.`fact_school_admission`.`dt_year` AS `dt_year`,`gaokao_db`.`fact_school_admission`.`min_score` AS `min_score`,`gaokao_db`.`fact_school_admission`.`min_rank` AS `min_rank`,`gaokao_db`.`fact_school_admission`.`admit_count` AS `admit_count`,`gaokao_db`.`fact_school_admission`.`batch_id` AS `batch_id`,row_number() OVER (PARTITION BY `gaokao_db`.`fact_school_admission`.`school_id`,`gaokao_db`.`fact_school_admission`.`province_id`,`gaokao_db`.`fact_school_admission`.`subject_id` ORDER BY `gaokao_db`.`fact_school_admission`.`dt_year` desc )  AS `rn` from `gaokao_db`.`fact_school_admission`) `f` join `gaokao_db`.`dim_batch` `b` on((`b`.`id` = `f`.`batch_id`))) where (`f`.`rn` = 1)"
+  },
+  {
+   "name": "v_table_size",
+   "type": "VIEW",
+   "comment": "VIEW",
+   "definition": "select `information_schema`.`tables`.`TABLE_NAME` AS `table_name`,`information_schema`.`tables`.`TABLE_ROWS` AS `table_rows`,round((`information_schema`.`tables`.`DATA_LENGTH` / 1048576),2) AS `data_mb`,round((`information_schema`.`tables`.`INDEX_LENGTH` / 1048576),2) AS `index_mb`,round(((`information_schema`.`tables`.`DATA_LENGTH` + `information_schema`.`tables`.`INDEX_LENGTH`) / 1048576),2) AS `total_mb`,`information_schema`.`tables`.`ENGINE` AS `engine`,`information_schema`.`tables`.`TABLE_COLLATION` AS `table_collation` from `information_schema`.`TABLES` where (`information_schema`.`tables`.`TABLE_SCHEMA` = 'gaokao_db')"
+  }
+ ]
+}
