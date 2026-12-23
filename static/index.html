@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>高考数据平台 · 院校与录取分析</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+  <aside class="side">
+  <div class="brand" id="brandUser" title="点击切换用户">
+    <div class="avatar is-guest" id="brandAvatar">游</div>
+    <div class="brand-meta">
+      <strong id="brandName">未登录</strong>
+      <span id="brandSub">点击选择用户</span>
+    </div>
+    <svg class="brand-caret" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></svg>
+  </div>
+
+  <div class="user-pop" id="userPop" hidden>
+    <div class="up-title">切换用户</div>
+    <button class="up-item" data-switch-user="student" data-pwd="Student@123">
+      <span class="avatar av-student">李</span>
+      <span><b>李同学</b><em>考生 · student</em></span>
+    </button>
+    <button class="up-item" data-switch-user="teacher" data-pwd="Teacher@123">
+      <span class="avatar av-teacher">王</span>
+      <span><b>王老师</b><em>教师 · teacher</em></span>
+    </button>
+    <button class="up-item" data-switch-user="admin" data-pwd="Admin@123">
+      <span class="avatar av-admin">系</span>
+      <span><b>系统管理员</b><em>管理员 · admin</em></span>
+    </button>
+    <div class="up-sep"></div>
+    <button class="up-link" id="upGotoLogin">用其他账号登录…</button>
+    <button class="up-link up-danger" id="upLogout">退出登录</button>
+    <p class="up-msg" id="upMsg"></p>
+  </div>
+
+  <nav class="nav" id="nav">
+    <button class="nav-item is-on" data-tab="map">
+      <svg viewBox="0 0 20 20"><path d="M10 18s6-5.4 6-9.6A6 6 0 004 8.4C4 12.6 10 18 10 18z"/><circle cx="10" cy="8.4" r="2.1"/></svg>
+      院校地图
+    </button>
+    <button class="nav-item" data-tab="schools">
+      <svg viewBox="0 0 20 20"><path d="M3 8.5L10 4l7 4.5-7 4.5z"/><path d="M5.5 11v4.2c0 .8 2 1.8 4.5 1.8s4.5-1 4.5-1.8V11"/></svg>
+      院校浏览
+    </button>
+    <button class="nav-item" data-tab="insight">
+      <svg viewBox="0 0 20 20"><path d="M3 16V9M8 16V4M13 16v-5M18 16V7"/></svg>
+      数据洞察
+    </button>
+    <button class="nav-item" data-tab="ai">
+      <svg viewBox="0 0 20 20"><path d="M4 4h12v9H9l-4 4v-4H4z"/></svg>
+      AI 顾问
+    </button>
+    <button class="nav-item" data-tab="plans">
+      <svg viewBox="0 0 20 20"><path d="M5 3h10v14H5z"/><path d="M8 7h4M8 10h4M8 13h2"/></svg>
+      我的方案
+    </button>
+    <button class="nav-item" data-tab="sys">
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v3M10 15v3M2 10h3M15 10h3M4.5 4.5l2 2M13.5 13.5l2 2M15.5 4.5l-2 2M6.5 13.5l-2 2"/></svg>
+      系统状态
+    </button>
+  </nav>
+
+  <div class="side-foot">
+    <div class="dot-live"></div>
+    <div>
+      <strong>MySQL 就地部署</strong>
+      <span id="sideMeta">20 张表 · 分区裁剪</span>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+
+  <header class="page-head">
+    <div class="head-left">
+      <h1 id="pageTitle">院校地图</h1>
+      <p id="pageSub">全国双一流院校分布，点击看该校在当地的门槛</p>
+    </div>
+    <div class="badges" id="badges">
+      <span class="badge"><b id="bgSchools">—</b> 所在招</span>
+      <span class="badge"><b id="bgMajors">—</b> 招生专业</span>
+      <span class="badge"><b id="bgRecords">—</b> 录取记录</span>
+      <span class="badge is-gold"><b id="bgDyl">—</b> 双一流</span>
+    </div>
+  </header>
+
+  <!-- ============ 院校地图 ============ -->
+  <section class="page is-on" id="page-map">
+    <div class="map-layout">
+      <div class="panel map-panel">
+        <div class="panel-head">
+          <h3>全国双一流院校分布</h3>
+          <div class="map-legend">
+            <span><i class="lg lg-gold"></i>985</span>
+            <span><i class="lg lg-blue"></i>211</span>
+            <span><i class="lg lg-teal"></i>双一流</span>
+          </div>
+        </div>
+        <div class="map-box" id="mapBox"></div>
+        <p class="hint map-hint" id="mapHint"></p>
+      </div>
+      <div class="panel map-side">
+        <div class="panel-head"><h3 id="mapSideTitle">双一流门槛最高的 30 所</h3></div>
+        <div class="map-controls">
+          <select id="mapProvince"></select>
+          <select id="mapSubject"></select>
+        </div>
+        <div class="rank-list" id="mapRankList"></div>
+        <p class="hint">数字为该省当年本批次最低录取位次，越小越难考；地图只展示双一流院校。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 院校浏览 ============ -->
+  <section class="page" id="page-schools">
+    <div class="panel filter-panel">
+      <div class="fields">
+        <label class="field field-wide">
+          <span>院校名称</span>
+          <input id="scKeyword" type="text" placeholder="输入关键词，例如 师范、医科、贵州">
+        </label>
+        <label class="field">
+          <span>院校所在地</span>
+          <select id="scProvince"><option value="">不限</option></select>
+        </label>
+        <label class="field">
+          <span>院校类型</span>
+          <select id="scType"><option value="">不限</option></select>
+        </label>
+        <label class="field">
+          <span>层次</span>
+          <select id="scLevel">
+            <option value="">不限</option>
+            <option value="本科">本科</option>
+            <option value="专科">专科</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>性质</span>
+          <select id="scNature">
+            <option value="">不限</option>
+            <option value="公办">公办</option>
+            <option value="民办">民办</option>
+            <option value="中外合作办学">中外合作</option>
+            <option value="未标注">未标注</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>标签</span>
+          <select id="scTag">
+            <option value="">不限</option>
+            <option value="985">985</option>
+            <option value="211">211</option>
+            <option value="dyl">双一流</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>排序</span>
+          <select id="scSort">
+            <option value="id">默认（层次优先）</option>
+            <option value="scoreDesc">最低分从高到低</option>
+            <option value="score">最低分从低到高</option>
+            <option value="rank">最低位次靠前</option>
+            <option value="majors">招生专业数</option>
+            <option value="admit">录取人数</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>数据年份</span>
+          <input id="scYear" type="text" value="—" disabled>
+        </label>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" id="btnSearch">查询</button>
+        <p class="hint">院校列表与详情固定取最新一年（不随其他页面切换年份）该省该科类的招生记录。</p>
+      </div>
+    </div>
+
+    <div class="panel table-panel">
+      <div class="table-head">
+        <h3>院校列表</h3>
+        <div class="head-right">
+          <span class="count" id="scCount">—</span>
+          <button class="btn btn-ghost" id="btnCompare" disabled>对比院校</button>
+        </div>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl" id="scTable">
+          <thead>
+            <tr>
+              <th style="width:34px"></th>
+              <th style="width:25%">院校</th>
+              <th style="width:12%">所在地</th>
+              <th style="width:6%">层次</th>
+              <th style="width:9%">类型</th>
+              <th style="width:8%">性质</th>
+              <th style="width:8%;text-align:right">招生专业</th>
+              <th style="width:8%;text-align:right">最低分</th>
+              <th style="width:10%;text-align:right">最低位次</th>
+              <th style="width:5%;text-align:right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="scBody"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="scPager"></div>
+    </div>
+  </section>
+
+  <!-- ============ 数据洞察 ============ -->
+  <section class="page" id="page-insight">
+    <div class="panel filter-panel compact">
+      <div class="fields">
+        <label class="field">
+          <span>省份</span>
+          <select id="insProvince"></select>
+        </label>
+        <label class="field">
+          <span>年份</span>
+          <select id="insYear"></select>
+        </label>
+        <label class="field">
+          <span>科类</span>
+          <select id="insSubject"></select>
+        </label>
+      </div>
+      <p class="hint" id="insMeta">—</p>
+    </div>
+
+    <div class="kpis" id="insKpis"></div>
+
+    <div class="chart-grid">
+      <div class="panel chart-card">
+        <div class="panel-head"><h3>各批次招生记录</h3><span class="tip">该省当年该科类</span></div>
+        <div class="chart" id="chartBatch"></div>
+      </div>
+      <div class="panel chart-card">
+        <div class="panel-head"><h3 id="chartSegTitle">分数段人数分布</h3><span class="tip">来自一分一段表</span></div>
+        <div class="chart" id="chartSegment"></div>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="panel chart-card wide">
+        <div class="panel-head"><h3>热门专业 Top 15</h3><span class="tip">按开设院校数排序</span></div>
+        <div class="chart tall" id="chartMajor"></div>
+      </div>
+      <div class="panel chart-card">
+        <div class="panel-head"><h3>历年录取记录</h3><span class="tip">该省全科类</span></div>
+        <div class="chart tall" id="chartYear"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AI 顾问：顾问咨询 / 知识库问答 RAG / 数据问答 NL2SQL ============ -->
+  <section class="page" id="page-ai">
+    <div class="ai-modes" id="aiModes">
+      <button class="ai-mode is-on" data-ai-mode="consult">顾问咨询</button>
+      <button class="ai-mode" data-ai-mode="rag">知识库问答（RAG）</button>
+      <button class="ai-mode" data-ai-mode="nl2sql">数据问答（NL2SQL Agent）</button>
+      <span class="tip">三个模式各走真实接口：/api/ai/consult、/api/ai/rag、/api/ai/nl2sql</span>
+      <span class="ai-status" id="aiStatus"><i></i>模型状态检测中…</span>
+    </div>
+
+    <div class="ai-pane is-on" id="aiPaneConsult">
+    <div class="ai-layout">
+      <div class="panel ai-panel">
+        <div class="panel-head"><h3>把情况说清楚</h3></div>
+        <div class="fields vertical">
+          <label class="field">
+            <span>省份</span>
+            <select id="aiProvince"></select>
+          </label>
+          <label class="field">
+            <span>科类</span>
+            <select id="aiSubject"></select>
+          </label>
+          <label class="field">
+            <span>位次 <em>可空，有分数时自动换算</em></span>
+            <input id="aiRank" type="number" placeholder="例 20000">
+          </label>
+          <label class="field">
+            <span>分数 <em>可空</em></span>
+            <input id="aiScore" type="number" placeholder="例 560">
+          </label>
+          <label class="field">
+            <span>想了解什么</span>
+            <textarea id="aiQuestion" rows="4" placeholder="例：想学计算机，省内为主，冲稳保怎么排"></textarea>
+          </label>
+          <button class="btn btn-primary" id="btnAsk">开始咨询</button>
+        </div>
+        <p class="hint">回答会带上库里检索到的候选院校，模型不可用时退回本地规则。</p>
+      </div>
+      <div class="panel ai-answer">
+        <div class="panel-head"><h3>顾问回复</h3><span class="tip" id="aiMeta"></span></div>
+        <div class="answer-body" id="aiAnswer">
+          <p class="placeholder">左侧填好位次或分数，写一句想问的，点开始咨询。</p>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <div class="ai-pane" id="aiPaneRag">
+      <div class="ai-layout">
+        <div class="panel ai-panel">
+          <div class="panel-head"><h3>问知识库</h3><span class="tip">kb_chunk · 混合检索 top4</span></div>
+          <div class="fields vertical">
+            <label class="field">
+              <span>问题</span>
+              <textarea id="ragQuestion" rows="5" placeholder="例：冲稳保三档各放几个合适"></textarea>
+            </label>
+            <button class="btn btn-primary" id="btnRagAsk">检索并回答</button>
+          </div>
+          <div class="filter-actions" style="flex-wrap:wrap">
+            <button class="btn btn-ghost btn-xs" data-rag-sample="冲稳保三档各放几个合适">冲稳保各放几个</button>
+            <button class="btn btn-ghost btn-xs" data-rag-sample="保底志愿为什么不能省">保底为什么不能省</button>
+            <button class="btn btn-ghost btn-xs" data-rag-sample="位次法和分数法哪个更稳">位次法还是分数法</button>
+            <button class="btn btn-ghost btn-xs" data-rag-sample="是否服从专业调剂">要不要服从调剂</button>
+          </div>
+          <p class="hint">kb_chunk 里每段有 128 维字符 n-gram 哈希向量，召回分由向量余弦、关键词 bigram 覆盖和标题命中加权得到，取前 4 段拼成上下文。配置 DEEPSEEK_API_KEY 时交给大模型作答，并要求用 [1][2] 标注来源；未配置或模型异常时直接返回检索到的知识库原文摘录。</p>
+        </div>
+        <div class="panel ai-answer">
+          <div class="panel-head"><h3>知识库回答</h3><span class="tip" id="ragMeta"></span></div>
+          <div class="answer-body" id="ragAnswer"><p class="placeholder">左侧输入问题，或点一个快捷问题。</p></div>
+          <div id="ragSources"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ai-pane" id="aiPaneNl2sql">
+      <div class="ai-layout">
+        <div class="panel ai-panel">
+          <div class="panel-head"><h3>用自然语言查库</h3><span class="tip">NL2SQL Agent · 只读</span></div>
+          <div class="fields vertical">
+            <label class="field">
+              <span>问题</span>
+              <textarea id="nl2sqlQuestion" rows="5" placeholder="例：2025年录取人数最多的专业前5"></textarea>
+            </label>
+            <button class="btn btn-primary" id="btnNl2Ask">生成 SQL 并执行</button>
+          </div>
+          <div class="filter-actions" style="flex-wrap:wrap">
+            <button class="btn btn-ghost btn-xs" data-nl-sample="2025年录取人数最多的专业前5">录取最多的专业</button>
+            <button class="btn btn-ghost btn-xs" data-nl-sample="各年份录取记录数的趋势">逐年录取趋势</button>
+            <button class="btn btn-ghost btn-xs" data-nl-sample="贵州2025年物理类同分人数最多的前10个分数">物理类同分前10</button>
+            <button class="btn btn-ghost btn-xs" data-nl-sample="贵州大学2025年在贵州物理类各专业录取分数前10">贵州大学各专业分数</button>
+            <button class="btn btn-ghost btn-xs" data-nl-sample="2025年各省录取人数排行前8">各省录取排行</button>
+          </div>
+          <p class="hint">有模型密钥时模型按表结构提示词输出 SQL、图表配置和解释，没有密钥或模型异常时退回规则解析。无论哪条路径，生成的 SQL 都要过安全校验，并由只读账号 ai_reader 执行：只允许 SELECT/WITH，查询超时 10 秒、最多 60 行；页面会展示“意图解析 → SQL → 校验 → 只读执行 → 图表”的执行轨迹。</p>
+        </div>
+        <div class="panel ai-answer">
+          <div class="panel-head"><h3>查询结果</h3><span class="tip" id="nl2sqlMeta"></span></div>
+          <div class="answer-body" id="nl2sqlAnswer"><p class="placeholder">左侧输入问题，或点一个快捷问题。</p></div>
+          <pre class="sql-box" id="nl2sqlSql" style="display:none"></pre>
+          <div id="nl2sqlTrace" style="display:none;margin-top:10px"></div>
+          <div class="chart" id="nl2sqlChart" style="display:none;height:280px"></div>
+          <div id="nl2sqlTableWrap" style="display:none;margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ============ 我的方案（登录 / 档案 / 志愿方案 / 教师与管理员视图） ============ -->
+  <section class="page" id="page-plans">
+    <div class="panel" id="planLoginPanel">
+      <div class="panel-head"><h3>登录后管理志愿方案</h3><span class="tip">账号存 sys_user，密码 PBKDF2 加盐</span></div>
+      <div class="fields">
+        <label class="field">
+          <span>账号</span>
+          <input id="loginUser" type="text" placeholder="例 student" autocomplete="username">
+        </label>
+        <label class="field">
+          <span>密码</span>
+          <input id="loginPass" type="password" placeholder="至少 6 位" autocomplete="current-password">
+        </label>
+      </div>
+      <div class="filter-actions">
+        <button class="btn btn-primary" id="btnLogin">登录</button>
+        <button class="btn btn-ghost" id="btnRegister">用以上账号注册新考生</button>
+        <p class="hint" id="loginHint">演示账号：student / Student@123（考生）· teacher / Teacher@123（教师）· admin / Admin@123（管理员）</p>
+      </div>
+    </div>
+
+    <div id="planApp" style="display:none">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>当前登录：<span id="whoami">—</span></h3>
+          <div class="head-right">
+            <span class="count" id="roleTag"></span>
+          </div>
+        </div>
+        <div class="fields">
+          <label class="field"><span>省份</span><select id="pfProvince"></select></label>
+          <label class="field"><span>年份</span><select id="pfYear"></select></label>
+          <label class="field"><span>科类</span><select id="pfSubject"></select></label>
+          <label class="field"><span>分数</span><input id="pfScore" type="number" placeholder="0–750"></label>
+          <label class="field"><span>位次 <em>留空自动换算</em></span><input id="pfRank" type="number" placeholder="可由一分一段换算"></label>
+          <label class="field"><span>偏好城市</span><input id="pfCity" type="text" placeholder="例 贵阳,成都"></label>
+          <label class="field"><span>偏好专业</span><input id="pfMajor" type="text" placeholder="例 计算机,软件"></label>
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-ghost" id="btnSaveProfile">保存档案</button>
+          <button class="btn btn-primary" id="btnGenPlan">按档案生成冲稳保方案</button>
+          <button class="btn btn-ghost" id="btnRefreshPlans">刷新方案列表</button>
+          <p class="hint" id="profileHint">偏好城市、偏好专业多个用逗号隔开，生成方案时会作为筛选条件生效（位次区间内没有匹配时逐级放宽并提示）。</p>
+        </div>
+      </div>
+
+      <div class="panel table-panel">
+        <div class="table-head">
+          <h3>我的志愿方案</h3>
+          <div class="head-right"><span class="count" id="planCount">—</span></div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>方案编号</th><th>标题</th><th>省份 / 年份 / 科类</th><th style="text-align:right">分数</th><th style="text-align:right">位次</th><th style="text-align:right">条数</th><th>状态</th><th>更新时间</th><th style="text-align:center">操作</th></tr></thead>
+            <tbody id="planBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="planHint"></p>
+      </div>
+
+      <div class="panel" id="planDetailPanel" style="display:none">
+        <div class="panel-head">
+          <h3>方案明细 <span class="tip" id="detailTitle"></span></h3>
+          <div class="head-right">
+            <button class="btn btn-ghost" id="btnSaveItems">保存修改</button>
+            <button class="btn btn-primary" id="btnSubmitPlan">提交方案</button>
+            <button class="btn btn-ghost" id="btnAiReview">AI 讲评</button>
+            <button class="btn btn-ghost" id="btnClonePlan">另存副本</button>
+            <button class="btn btn-ghost" id="btnCloseDetail">收起</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl small">
+            <thead><tr><th>序号</th><th>梯度</th><th>院校</th><th>专业</th><th style="text-align:right">参考最低分</th><th style="text-align:right">参考最低位次</th><th style="text-align:right">估算概率</th><th style="text-align:center">调整</th></tr></thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+        </div>
+        <p class="hint" id="detailHint"></p>
+        <div id="planPrecheckBox" style="display:none;margin-top:14px">
+          <div class="panel-head"><h3>提交前 AI 体检 <span class="tip" id="planPrecheckMeta"></span></h3></div>
+          <div class="answer-body" id="planPrecheckBody"></div>
+        </div>
+        <div id="planReviewBox" style="display:none;margin-top:14px">
+          <div class="panel-head"><h3>方案讲评 <span class="tip" id="planReviewMeta"></span></h3></div>
+          <div class="answer-body" id="planReviewBody"></div>
+        </div>
+      </div>
+
+      <div class="panel table-panel" id="staffPanel" style="display:none">
+        <div class="table-head">
+          <h3>学生方案（教师 / 管理员只读）</h3>
+          <div class="head-right"><span class="count" id="staffCount">—</span></div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>方案编号</th><th>学生</th><th>标题</th><th>省份 / 年份 / 科类</th><th style="text-align:right">分数</th><th style="text-align:right">位次</th><th style="text-align:right">条数</th><th>状态</th><th style="text-align:center">查看</th></tr></thead>
+            <tbody id="staffBody"></tbody>
+          </table>
+        </div>
+        <div id="staffDetail" style="display:none;margin-top:14px"></div>
+      </div>
+
+      <div class="panel" id="adminPanel" style="display:none">
+        <div class="panel-head"><h3>管理端 · 运营统计与日志</h3><span class="tip">需 ADMIN 角色</span></div>
+        <div class="kpis" id="adminKpis"></div>
+        <div class="chart-grid" style="margin-top:14px">
+          <div>
+            <h4 style="margin:4px 0 8px">审计日志（触发器写入 log_audit）</h4>
+            <div class="tbl-wrap scroll" style="max-height:260px"><table class="tbl small"><thead><tr><th>表</th><th>动作</th><th>记录</th><th>新值</th><th>操作人</th><th>时间</th></tr></thead><tbody id="auditBody"></tbody></table></div>
+          </div>
+          <div>
+            <h4 style="margin:4px 0 8px">推荐调用日志（log_recommend）</h4>
+            <div class="tbl-wrap scroll" style="max-height:260px"><table class="tbl small"><thead><tr><th>用户</th><th>省份</th><th>科类</th><th style="text-align:right">分数</th><th style="text-align:right">位次</th><th style="text-align:right">条数</th><th style="text-align:right">耗时ms</th><th>时间</th></tr></thead><tbody id="recoLogBody"></tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 系统状态 ============ -->
+  <section class="page" id="page-sys">
+    <div class="kpis" id="sysKpis"></div>
+    <div class="chart-grid sys-grid">
+      <div class="stack">
+        <div class="panel">
+          <div class="panel-head"><h3>缓存命中</h3><span class="tip" id="cacheHint"></span></div>
+          <div class="cache-list" id="cacheList"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h3>表规模</h3><span class="tip">按数据量与索引占用</span></div>
+        <div class="tbl-wrap scroll" style="max-height:430px">
+          <table class="tbl small"><thead><tr><th>表</th><th style="text-align:right">行数*</th><th style="text-align:right">数据 MB</th><th style="text-align:right">索引 MB</th></tr></thead>
+          <tbody id="sysTableBody"></tbody></table>
+        </div>
+        <p class="hint" id="sysTableHint"></p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>这个库做了什么</h3></div>
+      <div class="note-grid" id="sysNotes"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ============ 院校详情弹窗 ============ -->
+<div class="modal" id="modal" aria-hidden="true">
+  <div class="modal-mask" data-close="1"></div>
+  <div class="modal-card">
+    <button class="modal-close" data-close="1">✕</button>
+    <div class="modal-head">
+      <div>
+        <h2 id="mdName">—</h2>
+        <p class="modal-sub" id="mdSub">—</p>
+      </div>
+      <div class="modal-tags" id="mdTags"></div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-col">
+        <h4>分专业录取 <span id="mdMajorMeta"></span></h4>
+        <div class="tbl-wrap scroll">
+          <table class="tbl small">
+            <thead><tr><th>专业</th><th>批次</th><th style="text-align:right">最低分</th><th style="text-align:right">最低位次</th><th style="text-align:right">录取</th></tr></thead>
+            <tbody id="mdMajors"></tbody>
+          </table>
+        </div>
+        <p class="hint">分专业录取固定展示最新一年，不提供年份切换；历年位次变化见右侧折线。</p>
+      </div>
+      <div class="modal-col narrow">
+        <h4>历年最低位次</h4>
+        <div class="chart mini" id="mdTrend"></div>
+        <p class="hint">位次越小越难考；折线往上走，说明这所学校在当地越来越热。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 院校对比弹窗 ============ -->
+<div class="modal" id="cmpModal" aria-hidden="true">
+  <div class="modal-mask" data-close="1"></div>
+  <div class="modal-card">
+    <button class="modal-close" data-close="1">✕</button>
+    <div class="modal-head">
+      <div>
+        <h2>院校对比</h2>
+        <p class="modal-sub" id="cmpSub">—</p>
+      </div>
+    </div>
+    <div class="modal-body single">
+      <div class="tbl-wrap">
+        <table class="tbl cmp-tbl" id="cmpTable"></table>
+      </div>
+      <div class="chart" id="cmpTrend"></div>
+    </div>
+  </div>
+</div>
+
+<script src="lib/echarts.min.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
