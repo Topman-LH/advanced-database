@@ -1,0 +1,20 @@
+===== 2026-12-22 16:26:41 主从链路实测（源实例 3308 -> 从库 3307）=====
+--- 复制源 3308: 写入测试表 lab_repl.sync_probe ---
+1	written-on-source-162642	2026-12-22 16:26:42
+--- 等待 2s 后从库 3307 读取 ---
+1	written-on-source-162642	2026-12-22 16:26:42
+--- 业务数据核对: gaokao_db.dim_school 源库 3251 行 / 从库 3251 行 ---
+--- 从库 SHOW REPLICA STATUS 关键列 ---
+Source_Host = 127.0.0.1
+Source_Port = 3308
+Replica_IO_Running = Yes
+Replica_SQL_Running = Yes
+Seconds_Behind_Source = 0
+Auto_Position = 1
+Retrieved_Gtid_Set = 3179d290-fddb-11f1-a38b-005056c00001:778-780
+Executed_Gtid_Set = 3179d290-fddb-11f1-a38b-005056c00001:1-780,
+b5430ed7-fddf-11f1-b49b-005056c00001:1-4
+--- 从库写拦截测试 ---
+ERROR (1290, 'The MySQL server is running with the --super-read-only option so it cannot execute this statement')
+--- 从库 read_only, super_read_only, server_id ---
+1	1	2

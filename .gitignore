@@ -1,0 +1,10 @@
+gaokao_db.sql
+*.jar
+backend/target/
+tools/redis/*.exe
+tools/redis/*.dll
+_admin_fix.ps1
+__pycache__/
+*.pyc
+.env
+.DS_Store
